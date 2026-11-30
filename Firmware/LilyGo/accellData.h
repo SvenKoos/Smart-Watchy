@@ -33,6 +33,8 @@ typedef struct accellData {
 accellData getAccellData();
 void resetAccellData();
 void setupAccellData();
+uint32_t getCurrentStepsAbs();
+uint32_t calcStepsDelta(uint32_t currentStepsAbs);
 
 /**********************
  *      MACROS

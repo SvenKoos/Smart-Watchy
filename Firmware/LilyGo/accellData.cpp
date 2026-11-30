@@ -15,7 +15,10 @@
 #include "accellData.h"
 
 extern accellData currentAccelleration;
+
 extern uint16_t stepCounterHistory[1440];
+
+extern uint32_t lastAckedSteps;
 
 accellData getAccellData() {
   Serial.println("getAccellData Start");
@@ -87,4 +90,16 @@ void setupAccellData() {
   instance.sensor.enableWakeupIRQ();
 
   currentAccelleration.isMoved = true;
+}
+
+uint32_t getCurrentStepsAbs() {
+  return static_cast<uint32_t>(currentAccelleration.stepCounter);
+}
+
+uint32_t calcStepsDelta(uint32_t currentStepsAbs) {
+  if (currentStepsAbs >= lastAckedSteps) {
+    return currentStepsAbs - lastAckedSteps;
+  }
+  // Pedometer wurde seit dem letzten 200 OK zurückgesetzt (z. B. Mitternacht / Reboot)
+  return currentStepsAbs;
 }

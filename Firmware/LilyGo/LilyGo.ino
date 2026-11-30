@@ -68,6 +68,8 @@ uint16_t stepCounterHistory[1440];
 lv_color_t color_bg;
 lv_color_t color_text;
 
+uint32_t lastAckedSteps = 0;
+
 agendaItem allAgendaItems[AGENDA_MAX_NO];
 int agendaCount;
 
@@ -216,11 +218,14 @@ void loop() {
 
     update_gui_request = false;  // Flag sofort zurücksetzen
 
-    // get the data
-    collectData();
-
     // verify power mgt setup
     verifyPowerMgt();
+
+    // don't collect new data in alert and menu state (blocking the UI)
+    if ((guiState != ALERT_STATE) && (guiState != MENU_STATE)) {
+      // get the data
+      collectData();
+    }
 
     if (guiState == WATCHFACE_STATE) {
       // draw watch face

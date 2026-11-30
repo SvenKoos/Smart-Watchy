@@ -24,6 +24,7 @@
 #include "timerEvent.h"
 #include "deviceEvent.h"
 #include "lora.h"
+#include "accellData.h"
 
 extern alertData currentAlerts;
 extern singleAlert allAlerts[ALERT_MAX_NO];
@@ -34,20 +35,33 @@ extern bool newAlertsIndicator;
 extern agendaItem allAgendaItems[AGENDA_MAX_NO];
 extern int agendaCount;
 
+extern uint32_t lastAckedSteps;
+
 alertData getAlertData(const String gatewayIP, const String macAdress) {
   JSONVar alerts;
 
   Serial.println("getAlertData Start");
+
+  uint32_t currentStepsAbs = getCurrentStepsAbs();
+  uint32_t stepsDelta = calcStepsDelta(currentStepsAbs);
+  Serial.print("Steps absolut: ");
+  Serial.print(String(currentStepsAbs));
+  Serial.print("Steps delta: ");
+  Serial.print(String(stepsDelta));
 
   currentAlerts.code = CODE_NO_ERROR;
   HTTPClient http;               // Use location API if WiFi is connected
   http.setConnectTimeout(3000);  // 3 second max timeout
   http.setTimeout(4000);         // Max. 4 Sek auf die eigentlichen JSON-Daten warten
 
-  String locationQueryURL = "http://" + gatewayIP + ":8080/alert?MAC=" + macAdress;
+  String locationQueryURL = "http://" + gatewayIP + ":8080/alert?MAC=" + macAdress +
+                          "&steps_abs=" + String(currentStepsAbs) +
+                          "&steps_delta=" + String(stepsDelta);
   http.begin(locationQueryURL.c_str());
   int httpResponseCode = http.GET();
   if (httpResponseCode == 200) {
+    lastAckedSteps = currentStepsAbs;
+
     int oldNo = currentAlerts.count;
     int oldMin = 0;
     int oldMax = 0;
