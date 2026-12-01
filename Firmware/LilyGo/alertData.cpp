@@ -45,9 +45,9 @@ alertData getAlertData(const String gatewayIP, const String macAdress) {
   uint32_t currentStepsAbs = getCurrentStepsAbs();
   uint32_t stepsDelta = calcStepsDelta(currentStepsAbs);
   Serial.print("Steps absolut: ");
-  Serial.print(String(currentStepsAbs));
+  Serial.println(String(currentStepsAbs));
   Serial.print("Steps delta: ");
-  Serial.print(String(stepsDelta));
+  Serial.println(String(stepsDelta));
 
   currentAlerts.code = CODE_NO_ERROR;
   HTTPClient http;               // Use location API if WiFi is connected

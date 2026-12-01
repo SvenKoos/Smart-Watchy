@@ -21,6 +21,8 @@
 #include "powerData.h"
 #include "accellData.h"
 #include "lora.h"
+#include "deviceEvent.h"
+#include "timerEvent.h"
 
 extern lilygoSettings settings;
 
@@ -37,8 +39,12 @@ extern String lastLocalIP;
 extern String lastGatewayIP;
 extern String lastMACAdress;
 
+extern int guiState;
+
 RTC_DATA_ATTR int weatherIntervalCounter;
 RTC_DATA_ATTR int locationIntervalCounter;
+
+static int connectWiFiFailedCounter;
 
 String scannedWifiNetworks;
 
@@ -49,6 +55,8 @@ void setupDataCollection() {
 
   weatherIntervalCounter = -1;
   locationIntervalCounter = -1;
+
+  connectWiFiFailedCounter = 0;
 }
 
 void collectData(void) {
@@ -92,6 +100,8 @@ void collectData(void) {
 
     if (connectWiFi(localIP, gatewayIP, macAdress)) {
       WIFI_CONNECTED = true;
+
+      connectWiFiFailedCounter = 0;
 
       // get IP data
       strncpy(currentLocation.localIP, localIP.c_str(), sizeof(currentLocation.localIP) - 1);
@@ -152,15 +162,51 @@ void collectData(void) {
       currentAlerts = getAlertData(gatewayIP, macAdress);
 
       disconnectWifi();
-    } else
+    } else {
       WIFI_CONNECTED = false;
+
+      connectWiFiFailedCounter++;
+      Serial.printf("WiFi connection failure counter: %d\n", connectWiFiFailedCounter);
+
+      if (connectWiFiFailedCounter >= 3) {
+        connectWiFiFailedCounter = 0;
+        if (guiState == DARK_STATE) {
+          if (currentPower.batteryPercent > 5) {
+            vibMotor();
+          }
+
+          // GUI state
+          guiState = ALERT_STATE;
+
+          // sequence: wake-up display, update content, lvgl handler, backlight on, set brightness timer
+          displayWakeUp();
+
+          // prepare the  screen object
+          prepareAlertScreen(0);
+
+          // show WiFi connect alert
+          singleAlert alert;
+          strcpy(alert.appName, "LilyGo");
+          strcpy(alert.title, "WiFi Connection");
+          strcpy(alert.body, "Connection to WiFi failed.");
+          strcpy(alert.timeStamp, "");
+          showAlert(alert, 0, 0);
+
+          lv_timer_handler();
+
+          BacklightOn();
+
+          startBrightnessTimer(BRIGHTNESS_TIMEOUT_ALERT);
+        }
+      }
+    }
   }
 
   // handle the Lora queue
   transmitAlertsToLora();
 }
 
-bool connectWiFi(String &hostIP, String &gatewayIP, String &macAdress) {
+bool connectWiFi(String& hostIP, String& gatewayIP, String& macAdress) {
   Serial.println("connectWiFi Start");
   Serial.print("SSID ");
   Serial.println(settings.wifiSSID);

@@ -371,7 +371,10 @@ lv_obj_t* prepareAlertScreen(int count) {
 void showAlert(singleAlert alert, int index, int count) {
   char text[TITLE_LEN + BODY_LEN] = "";
 
-  lv_label_set_text_fmt(labelTime, "%.5s", alert.timeStamp + 11);
+  if (strlen(alert.timeStamp) != 0)
+    lv_label_set_text_fmt(labelTime, "%.5s", alert.timeStamp + 11);
+  else
+    lv_label_set_text(labelTime, "");
 
   // 3. App-Name setzen
   lv_label_set_text(labelApp, alert.appName);
