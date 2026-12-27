@@ -100,7 +100,7 @@ static void device_event_cb(const DeviceEvent& event, void* user_data) {
         }
 
         // lv_timer_handler();
-        update_gui_request = true;
+        // update_gui_request = true;
 
         BacklightOn();
 
@@ -128,7 +128,7 @@ static void device_event_cb(const DeviceEvent& event, void* user_data) {
         drawWatchFace();
 
         // lv_timer_handler();
-        update_gui_request = true;
+        // update_gui_request = true;
 
         BacklightOn();
 
@@ -147,7 +147,7 @@ static void device_event_cb(const DeviceEvent& event, void* user_data) {
         drawWatchFace();
 
         // lv_timer_handler();
-        update_gui_request = true;
+        // update_gui_request = true;
 
         BacklightOn();
 
@@ -224,7 +224,7 @@ static void device_event_cb(const DeviceEvent& event, void* user_data) {
           currentAccelleration.isMoved = true;
           // draw the watchface screen
           drawWatchFace();
-          update_gui_request = true;
+          // update_gui_request = true;
         } else if (guiState == DARK_STATE) {
           Serial.println("DoubleTap event: dark state");
 
@@ -233,7 +233,7 @@ static void device_event_cb(const DeviceEvent& event, void* user_data) {
           guiState = WATCHFACE_STATE;
           currentAccelleration.isMoved = true;
           drawWatchFace();
-          update_gui_request = true;
+          // update_gui_request = true;
         }
 
         // lv_timer_handler();

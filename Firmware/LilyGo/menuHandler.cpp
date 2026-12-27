@@ -67,7 +67,7 @@ static void back_event_handler(lv_event_t *e) {
     guiState = WATCHFACE_STATE;
     drawWatchFace();
     // lv_timer_handler();
-    update_gui_request = true;
+    // update_gui_request = true;
   }
 }
 

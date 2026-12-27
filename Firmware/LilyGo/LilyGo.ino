@@ -263,7 +263,7 @@ void loop() {
 
       if (haveAccel) {
         Serial.printf("[Sensor] Double-Tap detektiert. X/Y-Kräfte: %ld\n", lateralMovement);
-        if (lateralMovement > 450) {
+        if (lateralMovement > 400) {
           Serial.println("Schüttel-Schutz gegriffen: Unruhige Armbewegung blockiert.");
           // Kein return hier, damit der Rest von loop() sauber weiterläuft
         } else {
