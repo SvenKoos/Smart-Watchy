@@ -1,8 +1,7 @@
 #include <lvgl.h>
 #include <LilyGoLib.h>
 #include <WiFi.h>
-#include <NimBLEDevice.h>
-#include <WiFiManager.h>
+// #include <WiFiManager.h>
 #include <HTTPClient.h>
 #include <NTPClient.h>
 #include <Arduino_JSON.h>
@@ -26,9 +25,12 @@ const uint16_t maxVolt = 4300;  // 100%
 const uint16_t minVolt = 3680;  // 0%
 
 void setupPowerMgt() {
-  // Clear all interrupt status
-  instance.pmu.clearIrqStatus();
+  auto *irq = instance.pmic.getIrq();
+  auto *ch  = instance.pmic.getChannel();
 
+  // Clear all interrupt status
+  // instance.pmu.clearIrqStatus();
+/*
   // Enable the required interrupt function
   instance.pmu.enableIRQ(
     XPOWERS_AXP2101_BAT_INSERT_IRQ | XPOWERS_AXP2101_BAT_REMOVE_IRQ |     // BATTERY
@@ -36,18 +38,47 @@ void setupPowerMgt() {
     XPOWERS_AXP2101_PKEY_SHORT_IRQ | XPOWERS_AXP2101_PKEY_LONG_IRQ |      // POWER KEY
     XPOWERS_AXP2101_BAT_CHG_DONE_IRQ | XPOWERS_AXP2101_BAT_CHG_START_IRQ  // CHARGE
   );
+*/
+  if (irq) {
+    irq->disable(AXP2101Irq::IRQ_ALL_MASK);
+    irq->enable(
+      AXP2101Irq::IRQ_BAT_INSERT |
+      AXP2101Irq::IRQ_BAT_REMOVE |
+      AXP2101Irq::IRQ_VBUS_INSERT |
+      AXP2101Irq::IRQ_VBUS_REMOVE |
+      AXP2101Irq::IRQ_PEKEY_SHORT_PRESS |
+      AXP2101Irq::IRQ_PEKEY_LONG_PRESS |
+      AXP2101Irq::IRQ_BAT_CHG_DONE |
+      AXP2101Irq::IRQ_BAT_CHG_START
+    );
+    irq->clearStatus();
+  }
 
   //Enable or Disable PMU Feature
+/*  
   instance.pmu.enableBattDetection();
   instance.pmu.enableVbusVoltageMeasure();
   instance.pmu.enableBattVoltageMeasure();
   instance.pmu.enableSystemVoltageMeasure();
-  
+*/
+  instance.pmic.adc().enableChannels(
+    PmicAdcBase::Channel::VBUS_VOLTAGE |
+    PmicAdcBase::Channel::VSYS_VOLTAGE |
+    PmicAdcBase::Channel::BAT_VOLTAGE
+  );
+/*    
   instance.pmu.enableALDO3(); // Display & Touch
   instance.pmu.enableALDO2(); // backlight
 
   instance.pmu.disableDC3();    // GPS aus
   instance.pmu.disableBLDO1();  // GPS aus
+*/
+  if (ch) {
+    ch->enable(AXP2101Channel::CH_ALDO3, true);   // Display & Touch
+    ch->enable(AXP2101Channel::CH_ALDO2, true);   // Backlight
+    ch->enable(AXP2101Channel::CH_DCDC3, false);  // GPS aus
+    ch->enable(AXP2101Channel::CH_BLDO1, false);  // GPS aus
+  }
 
   // CPU clock
   setCpuFrequencyMhz(80);
@@ -63,7 +94,7 @@ void setupPowerMgt() {
     batteryVoltageHistory[i] = 0;
   }
 }
-
+/*
 powerData getPowerData() {
   Serial.println("getPowerData Start");
 
@@ -94,11 +125,60 @@ powerData getPowerData() {
 
   return currentPower;
 }
+*/
+powerData getPowerData() {
+  Serial.println("getPowerData Start");
 
+  // Lade-/VBUS-Status über pmic bzw. ADC ableiten (Methodennamen ggf. gegen PmicAXP2101 prüfen)
+  auto &adc = instance.pmic.adc();
+  float val = 0.0f;
+
+  currentPower.isUSBPlugin = instance.pmic.isVbusGood();
+  currentPower.isCharging = instance.pmic.charger().isCharging();
+  currentPower.isDischarge = !currentPower.isCharging && !currentPower.isUSBPlugin;
+
+  currentPower.battVoltagemV = adc.read(PmicAdcBase::Channel::BAT_VOLTAGE, val)
+                                   ? static_cast<uint16_t>(val + 0.5f)
+                                   : 0;
+  currentPower.vBusVoltagemV = adc.read(PmicAdcBase::Channel::VBUS_VOLTAGE, val)
+                                   ? static_cast<uint16_t>(val + 0.5f)
+                                   : 0;
+  currentPower.systemVoltagemV = adc.read(PmicAdcBase::Channel::VSYS_VOLTAGE, val)
+                                     ? static_cast<uint16_t>(val + 0.5f)
+                                     : 0;
+
+  currentPower.batteryPercent = getCustomBatteryPercent(currentPower.battVoltagemV);
+
+  currentPower.code = CODE_NO_ERROR;
+
+  Serial.print("getPowerData Battery Percent: ");
+  Serial.print(currentPower.batteryPercent, DEC);
+  Serial.print(", Battery voltage: ");
+  Serial.println(currentPower.battVoltagemV, DEC);
+
+  struct tm timeinfo;
+  if (getLocalTime(&timeinfo)) {
+    int currentMinuteIndex = timeinfo.tm_hour * 60 + timeinfo.tm_min;
+    batteryCapacityHistory[currentMinuteIndex] = currentPower.batteryPercent;
+    batteryVoltageHistory[currentMinuteIndex] = currentPower.battVoltagemV;
+  }
+
+  return currentPower;
+}
+/*
 void verifyPowerMgt() {
   Serial.printf("DC3 Enabled: %s\n", instance.pmu.isEnableDC3() ? "YES" : "NO");
   Serial.printf("BLDO1 Enabled: %s\n", instance.pmu.isEnableBLDO1() ? "YES" : "NO");
   Serial.printf("ALDO4 Enabled: %s\n", instance.pmu.isEnableALDO4() ? "YES" : "NO");
+  uint32_t freq = getCpuFrequencyMhz();
+  Serial.printf("CPU Frequency: %u MHz\n", freq);
+}
+*/
+void verifyPowerMgt() {
+  auto *ch = instance.pmic.getChannel();
+  Serial.printf("DC3 Enabled: %s\n", (ch && ch->isEnabled(AXP2101Channel::CH_DCDC3)) ? "YES" : "NO");
+  Serial.printf("BLDO1 Enabled: %s\n", (ch && ch->isEnabled(AXP2101Channel::CH_BLDO1)) ? "YES" : "NO");
+  Serial.printf("ALDO4 Enabled: %s\n", (ch && ch->isEnabled(AXP2101Channel::CH_ALDO4)) ? "YES" : "NO");
   uint32_t freq = getCpuFrequencyMhz();
   Serial.printf("CPU Frequency: %u MHz\n", freq);
 }

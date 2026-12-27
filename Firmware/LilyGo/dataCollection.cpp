@@ -2,15 +2,13 @@
 #include <lvgl.h>
 #include <LilyGoLib.h>
 #include <WiFi.h>
-#include <NimBLEDevice.h>
-#include <WiFiManager.h>
+// #include <WiFiManager.h>
 #include <HTTPClient.h>
 #include <NTPClient.h>
 #include <Arduino_JSON.h>
 #include <Time.h>
 #include <TimeLib.h>
 #include <esp_sntp.h>
-#include <WiFiManager.h>
 
 #include "dataCollection.h"
 #include "config.h"

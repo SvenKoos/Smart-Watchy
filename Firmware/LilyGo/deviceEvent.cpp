@@ -1,6 +1,6 @@
 #include <lvgl.h>
 #include <LilyGoLib.h>
-#include <WiFiManager.h>
+// #include <WiFiManager.h>
 #include <Arduino_JSON.h>
 #include <string>
 
@@ -26,6 +26,8 @@ extern lv_color_t color_text;
 
 extern bool newAlertsIndicator;
 
+extern bool update_gui_request;
+
 int alertIndex = -1;
 
 lv_style_t styleAlerts;
@@ -50,9 +52,11 @@ void setupDeviceEvent() {
   Serial.println("Custom Watchface-Font mit Emoji-Fallback bereit!");
 }
 
-static void device_event_cb(DeviceEvent_t event, void* params, void* user_data) {
-  if (event == POWER_EVENT) {
-    switch (instance.getPMUEventType(params)) {
+static void device_event_cb(const DeviceEvent& event, void* user_data) {
+  (void)user_data;
+
+  if (event.type == POWER_EVENT) {
+    switch (instance.getPMUEventType(event)) {
       case PMU_EVENT_BATTERY_LOW_TEMP:
         // Serial.println("Battery temperature is low");
         break;
@@ -65,16 +69,18 @@ static void device_event_cb(DeviceEvent_t event, void* params, void* user_data) 
       case PMU_EVENT_CHARGE_HIGH_TEMP:
         // Serial.println("Charger temperature is high");
         break;
+        /*
       case PMU_EVENT_LOW_VOLTAGE_LEVEL1:
         // Serial.println("Low battery low voltage warning level 1");
         break;
       case PMU_EVENT_LOW_VOLTAGE_LEVEL2:
         // Serial.println("Low battery low voltage warning level 2");
         break;
+*/
       case PMU_EVENT_KEY_CLICKED:
         Serial.println("Power button is clicked");
 
-        handle_button_emergency_reset();
+        // handle_button_emergency_reset();
 
         // sequence: wake-up display, update content, lvgl handler, backlight on, set brightness timer
 
@@ -93,7 +99,8 @@ static void device_event_cb(DeviceEvent_t event, void* params, void* user_data) 
           menuHandler();
         }
 
-        lv_timer_handler();
+        // lv_timer_handler();
+        update_gui_request = true;
 
         BacklightOn();
 
@@ -120,7 +127,8 @@ static void device_event_cb(DeviceEvent_t event, void* params, void* user_data) 
         currentAccelleration.isMoved = true;
         drawWatchFace();
 
-        lv_timer_handler();
+        // lv_timer_handler();
+        update_gui_request = true;
 
         BacklightOn();
 
@@ -138,35 +146,47 @@ static void device_event_cb(DeviceEvent_t event, void* params, void* user_data) 
         currentAccelleration.isMoved = true;
         drawWatchFace();
 
-        lv_timer_handler();
+        // lv_timer_handler();
+        update_gui_request = true;
 
         BacklightOn();
 
         startBrightnessTimer(BRIGHTNESS_TIMEOUT_DEFAULT);
 
         break;
+        /*
       case PMU_EVENT_BATTERY_OVER_VOLTAGE:
         // Serial.println("Battery over-voltage protection warning");
         break;
       case PMU_EVENT_CHARGE_TIMEOUT:
         // Serial.println("Battery charging timeout");
         break;
+*/
       case PMU_EVENT_CHARGE_STARTED:
         // Serial.println("Battery charging starts");
         break;
       case PMU_EVENT_CHARGE_FINISH:
         // Serial.println("Battery charging finish");
         break;
+        /*
       case PMU_EVENT_BAT_FET_OVER_CURRENT:
         // Serial.println("Battery FET over-current detected");
         break;
+*/
       default:
         break;
     }
-  } else if (event == SENSOR_EVENT) {
-    switch (instance.getSensorEventType(params)) {
+  } else if (event.type == SENSOR_EVENT) {
+    SensorEventType_t sensorEventType = instance.getSensorEventType(event);
+    Serial.printf("Device Event Type: %d, Payload Sensor: %d\n", sensorEventType, event.payload.sensor);
+
+    switch (sensorEventType) {
       case SENSOR_STEPS_UPDATED:
-        stepCounter = instance.sensor.getPedometerCounter();
+        // stepCounter = instance.sensor.getPedometerCounter();
+        if (instance.sensor) {
+          auto* bma423 = static_cast<SensorBMA423*>(instance.sensor);
+          stepCounter = bma423->getStepCount();
+        }
         Serial.printf("Step count interrupt,step Counter:%u\n", stepCounter);
         break;
       case SENSOR_ACTIVITY_DETECTED:
@@ -201,9 +221,10 @@ static void device_event_cb(DeviceEvent_t event, void* params, void* user_data) 
           Serial.println("DoubleTap event: alert state");
 
           guiState = WATCHFACE_STATE;
-
+          currentAccelleration.isMoved = true;
           // draw the watchface screen
           drawWatchFace();
+          update_gui_request = true;
         } else if (guiState == DARK_STATE) {
           Serial.println("DoubleTap event: dark state");
 
@@ -212,9 +233,10 @@ static void device_event_cb(DeviceEvent_t event, void* params, void* user_data) 
           guiState = WATCHFACE_STATE;
           currentAccelleration.isMoved = true;
           drawWatchFace();
+          update_gui_request = true;
         }
 
-        lv_timer_handler();
+        // lv_timer_handler();
 
         BacklightOn();
 
@@ -436,6 +458,7 @@ void showAlert(singleAlert alert, int index, int count) {
 }
 
 static void handle_button_emergency_reset() {
+  /*
   // 1. Check: Reagiert der Touch auf I2C?
   Wire.beginTransmission(0x38);
   if (Wire.endTransmission() != 0) {
@@ -450,6 +473,29 @@ static void handle_button_emergency_reset() {
     instance.pmu.enableDLDO1();
 
     delay(200);  // Warten auf Chip-Boot
+
+    if (instance.begin()) {
+      Serial.println("handle_button_emergency_reset Touch recovered!");
+    }
+  }
+*/
+  Wire.beginTransmission(0x38);
+  if (Wire.endTransmission() != 0) {
+    Serial.println("Touch frozen! Power-cycling ALDO3...");
+
+    auto* ch = instance.pmic.getChannel();
+    if (ch != nullptr) {
+      ch->enable(AXP2101Channel::CH_ALDO3, false);
+      delay(100);
+      ch->setVoltage(AXP2101Channel::CH_ALDO3, 3300);
+      ch->enable(AXP2101Channel::CH_ALDO3, true);
+    } else {
+      instance.powerControl(POWER_DISPLAY, false);
+      delay(100);
+      instance.powerControl(POWER_DISPLAY, true);
+    }
+
+    delay(200);
 
     if (instance.begin()) {
       Serial.println("handle_button_emergency_reset Touch recovered!");

@@ -1,8 +1,7 @@
 #include <lvgl.h>
 #include <LilyGoLib.h>
 #include <WiFi.h>
-#include <NimBLEDevice.h>
-#include <WiFiManager.h>
+// #include <WiFiManager.h>
 #include <HTTPClient.h>
 #include <NTPClient.h>
 #include <Arduino_JSON.h>
@@ -27,8 +26,19 @@ accellData getAccellData() {
   int16_t oldAccelY = currentAccelleration.yAccell;
   int16_t oldAccelZ = currentAccelleration.zAccell;
 
-  instance.sensor.getAccelerometer(currentAccelleration.xAccell, currentAccelleration.yAccell, currentAccelleration.zAccell);
-  currentAccelleration.stepCounter = instance.sensor.getPedometerCounter();
+  // instance.sensor->getAccelerometer(currentAccelleration.xAccell, currentAccelleration.yAccell, currentAccelleration.zAccell);
+  // currentAccelleration.stepCounter = instance.sensor->getPedometerCounter();
+  if (instance.sensor) {
+    AccelerometerData accData;
+    if (instance.sensor->readData(accData)) {
+      currentAccelleration.xAccell = accData.raw.x;
+      currentAccelleration.yAccell = accData.raw.y;
+      currentAccelleration.zAccell = accData.raw.z;
+    }
+
+    // Schrittstand direkt über BMASensorHelper abfragen (vermeidet harten Cast auf SensorBMA423)
+    currentAccelleration.stepCounter = instance.getStepCounter();
+  }
 
   currentAccelleration.isMoved = ((abs(oldAccelX - currentAccelleration.xAccell) > MAX_ACCEL_QUIET) || (abs(oldAccelY - currentAccelleration.yAccell) > MAX_ACCEL_QUIET) || (abs(oldAccelZ - currentAccelleration.zAccell) > MAX_ACCEL_QUIET));
 
@@ -44,8 +54,7 @@ accellData getAccellData() {
   struct tm timeinfo;
   if (getLocalTime(&timeinfo)) {
     // store current step counter value
-    int currentMinuteIndex = 0;
-    currentMinuteIndex = timeinfo.tm_hour * 60 + timeinfo.tm_min;
+    int currentMinuteIndex = timeinfo.tm_hour * 60 + timeinfo.tm_min;
     stepCounterHistory[currentMinuteIndex] = currentAccelleration.stepCounter;
   }
 
@@ -58,36 +67,41 @@ void resetAccellData() {
     stepCounterHistory[i] = 0;
   }
 
-  instance.sensor.resetPedometer();
+  // instance.sensor->resetPedometer();
+  instance.resetStepCounter();
 }
 
 void setupAccellData() {
-  // step counter history
+  // Schrittzähler-Historie initialisieren
   for (int i = 0; i < 1440; i++) {
     stepCounterHistory[i] = 0;
   }
 
-  // Default 4G ,200HZ
-  instance.sensor.configAccelerometer();
-  instance.sensor.enableAccelerometer();
-  instance.sensor.enablePedometer();
+  if (!instance.sensor) {
+    return;
+  }
 
-  instance.sensor.configInterrupt();
-
-  // NUR die Features aktivieren, die wir wirklich wollen.
-  // FEATURE_WAKEUP ist bei LilyGo oft das Synonym für Double Tap.
-  // Wir entfernen: ANY_MOTION, NO_MOTION, ACTIVITY und TILT.
-  instance.sensor.enableFeature(SensorBMA423::FEATURE_STEP_CNTR | SensorBMA423::FEATURE_WAKEUP, true);
-
-  // INTERRUPTS: Hier entscheiden wir, was den ESP32-S3 wecken darf.
-  // Wir schalten die "Dauerfeuer"-Interrupts aus:
-  instance.sensor.disablePedometerIRQ();    // Schritte werden intern trotzdem gezählt
-  instance.sensor.disableTiltIRQ();         // Kein Wecken beim Armdrehen
-  instance.sensor.disableActivityIRQ();     // Kein Wecken bei Gehen/Laufen-Wechsel
-  instance.sensor.disableAnyNoMotionIRQ();  // DAS spart den meisten Strom unterwegs!
-
-  // Nur Wakeup (Double Tap) darf den Hardware-Pin triggern
-  instance.sensor.enableWakeupIRQ();
+  // Zuerst alle unerwünschten Interrupts auf PIN1 deaktivieren (Step-IRQ, Activity, Tilt, Any/No-Motion)
+  switch (instance.detectedModel) {
+    case DetectedModel::BMA423: {
+      instance.bma423.enableInterrupt(
+          InterruptPinMap::PIN1,
+          BMA423_STEP_CNTR_INT | BMA423_ACTIVITY_INT | BMA423_TILT_INT | BMA423_ANY_NO_MOTION_INT,
+          false);
+      instance.bma423.enableStepCounter(true, 1, false); // Zählt intern weiter, kein IRQ
+      instance.bma423.selectTapType(TapType::DOUBLE_TAP);
+      instance.bma423.enableTapDetector(true, true, InterruptPinMap::PIN1);
+      instance.bma423.enableInterrupt(InterruptPinMap::PIN1, BMA423_WAKEUP_INT, true);
+      break;
+    }
+    case DetectedModel::BMA456H: {
+      instance.bma456h.enableStepCounter(true, 1, false);
+      instance.bma456h.enableTapDetector(true, true, InterruptPinMap::PIN1);
+      break;
+    }
+    default:
+      break;
+  }
 
   currentAccelleration.isMoved = true;
 }

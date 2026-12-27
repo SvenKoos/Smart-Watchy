@@ -5,7 +5,9 @@
 #include <LilyGoLib.h>
 #include <LV_Helper.h>
 #include <WiFi.h>
-#include <WiFiManager.h>
+// #include <WiFiManager.h>
+#include <esp_system.h>
+#include <esp_sleep.h>
 
 #include "timerEvent.h"
 #include "watchFace.h"
@@ -18,7 +20,6 @@
 #include "weatherData.h"
 #include "syncNTP.h"
 #include "powerData.h"
-#include "ble.h"
 #include "config.h"
 #include "timerEvent.h"
 #include "TOTP.h"
@@ -73,9 +74,33 @@ uint32_t lastAckedSteps = 0;
 agendaItem allAgendaItems[AGENDA_MAX_NO];
 int agendaCount;
 
+static const char* resetReasonToString(esp_reset_reason_t reason) {
+  switch (reason) {
+    case ESP_RST_POWERON:   return "POWERON";
+    case ESP_RST_EXT:       return "EXT";
+    case ESP_RST_SW:        return "SW";
+    case ESP_RST_PANIC:     return "PANIC (Exception/Guru Meditation)";
+    case ESP_RST_INT_WDT:   return "INT_WDT";
+    case ESP_RST_TASK_WDT:  return "TASK_WDT";
+    case ESP_RST_WDT:       return "OTHER_WDT";
+    case ESP_RST_DEEPSLEEP: return "DEEPSLEEP";
+    case ESP_RST_BROWNOUT:  return "BROWNOUT";
+    case ESP_RST_SDIO:      return "SDIO";
+    default:                return "UNKNOWN";
+  }
+}
+
 void setup() {
   Serial.begin(115200);
+  delay(300); // kurze Chance für USB-CDC nach Reconnect
 
+  esp_reset_reason_t reason = esp_reset_reason();
+  esp_sleep_wakeup_cause_t wakeup = esp_sleep_get_wakeup_cause();
+  Serial.printf("Reset reason: %d (%s) | Last wakeup cause: %d\n",
+                static_cast<int>(reason),
+                resetReasonToString(reason),
+                static_cast<int>(wakeup));
+                  
   // onetime action: reset battery calibration
   // resetBatteryCalibration();
 
@@ -148,7 +173,8 @@ void setup() {
 void loop() {
   instance.loop();
 
-  bool isPluggedIn = instance.pmu.isVbusIn();
+  // bool isPluggedIn = instance.pmu.isVbusIn();
+  bool isPluggedIn = instance.pmic.isVbusGood();
 
   if ((guiState != DARK_STATE) || isPluggedIn) {
     lv_timer_handler();  // Verarbeitet die Timer
@@ -162,9 +188,10 @@ void loop() {
 
     // Änderung 3: SCHÜTTEL-SCHUTZSCHILD
     // Prüfen, ob der BMA423-Sensor einen Hardware-Interrupt im Speicher hat
-    if (instance.sensor.readIrqStatus()) {
+    /*    
+    if (instance.sensor->readIrqStatus()) {
       // Hat der Sensor das "Wakeup-Event" (Double-Tap) registriert?
-      if (instance.sensor.isDoubleTap()) {
+      if (instance.sensor->isDoubleTap()) {
         // Änderung 2: Touch-Modul sofort wieder empfangsbereit machen
         instance.touch.wakeup();
 
@@ -174,7 +201,7 @@ void loop() {
         int16_t zAcc = 0;
 
         // Aufruf der korrekten Funktion der Library
-        instance.sensor.getAccelerometer(xAcc, yAcc, zAcc);
+        instance.sensor->getAccelerometer(xAcc, yAcc, zAcc);
         // Mathematische Filterung: Wir addieren die Querkräfte der X- und Y-Achse.
         // Beim Klopfen aufs Glas (Z-Achse) bleiben X und Y relativ ruhig.
         // Beim Schütteln des Arms schlagen X oder Y extrem aus.
@@ -207,6 +234,49 @@ void loop() {
         lv_timer_handler();
         BacklightOn();
         startBrightnessTimer(BRIGHTNESS_TIMEOUT_DEFAULT);
+      }
+    }
+*/
+    // ---------------------- Double Tap filter begin
+    static uint32_t lastHandledDoubleTaps = 0;
+    const auto sensorStatus = instance.getRuntimeStatus();
+
+    if (sensorStatus.doubleTaps != lastHandledDoubleTaps) {
+      lastHandledDoubleTaps = sensorStatus.doubleTaps;
+
+      // Touch-Modul wieder empfangsbereit machen
+      instance.touch.wakeup();
+
+      long lateralMovement = 0;
+      bool haveAccel = false;
+
+      if (sensorStatus.dataValid) {
+        lateralMovement = labs(sensorStatus.accel.raw.x) + labs(sensorStatus.accel.raw.y);
+        haveAccel = true;
+      } else if (instance.sensor) {
+        AccelerometerData accData;
+        if (instance.sensor->readData(accData)) {
+          lateralMovement = labs(accData.raw.x) + labs(accData.raw.y);
+          haveAccel = true;
+        }
+      }
+
+      if (haveAccel) {
+        Serial.printf("[Sensor] Double-Tap detektiert. X/Y-Kräfte: %ld\n", lateralMovement);
+        if (lateralMovement > 450) {
+          Serial.println("Schüttel-Schutz gegriffen: Unruhige Armbewegung blockiert.");
+          // Kein return hier, damit der Rest von loop() sauber weiterläuft
+        } else {
+          Serial.println("Echtes Klopfen erkannt! Wecke System...");
+          guiState = WATCHFACE_STATE;
+          currentAccelleration.isMoved = true;
+
+          displayWakeUp();
+          drawWatchFace();
+          lv_timer_handler();
+          BacklightOn();
+          startBrightnessTimer(BRIGHTNESS_TIMEOUT_DEFAULT);
+        }
       }
     }
     // ---------------------- Double Tap filter end

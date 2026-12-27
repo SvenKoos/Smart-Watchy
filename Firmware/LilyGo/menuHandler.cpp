@@ -1,9 +1,8 @@
 #include <lvgl.h>
 #include <LilyGoLib.h>
-#include <WiFiManager.h>
+// #include <WiFiManager.h>
 #include <esp_mac.h>
 #include <esp_system.h>
-#include <WiFiManager.h>
 
 #include "config.h"
 #include "settings.h"
@@ -32,8 +31,10 @@ extern String lastLocalIP;
 extern String lastGatewayIP;
 extern String lastMACAdress;
 
+extern bool update_gui_request;
+
 static lv_obj_t *pageMain;
-static lv_obj_t *labelWifi;
+// static lv_obj_t *labelWifi;
 static lv_obj_t *labelAbout;
 static lv_obj_t *chartBattery;
 static lv_obj_t *labelTOTP;
@@ -42,6 +43,10 @@ static lv_obj_t *rollerLoRa;
 static lv_obj_t *chartStepCounter;
 static lv_obj_t *labelWatchType;
 static lv_obj_t *labelRefreshData;
+
+static lv_style_t styleCont;
+static lv_style_t styleLabel;
+static bool stylesInitialized = false;
 
 lv_timer_t *timerTOTP = NULL;
 
@@ -61,7 +66,8 @@ static void back_event_handler(lv_event_t *e) {
     // draw the watchface screen
     guiState = WATCHFACE_STATE;
     drawWatchFace();
-    lv_timer_handler();
+    // lv_timer_handler();
+    update_gui_request = true;
   }
 }
 
@@ -96,12 +102,13 @@ static void registerDefaultEvents(lv_obj_t *cont) {
   lv_obj_add_event_cb(cont, eventGestureDefaultCB, LV_EVENT_VALUE_CHANGED, NULL);
   lv_obj_add_event_cb(cont, eventGestureDefaultCB, LV_EVENT_STATE_CHANGED, NULL);
 }
-
+/*
 static void start_wifi_manager_timer_cb(lv_timer_t *t) {
   // Diese Funktion wird erst aufgerufen, wenn LVGL mit dem Seitenwechsel fertig ist
   setupWifi();
 }
-
+*/
+/*
 // sub CB: Wifi
 static void eventFunctionWifiCB(lv_event_t *e) {
   // lv_obj_t *cont = (lv_obj_t *)lv_event_get_target(e);
@@ -120,7 +127,7 @@ static void eventFunctionWifiCB(lv_event_t *e) {
     lv_timer_set_repeat_count(timer, 1);
   }
 }
-
+*/
 // sub CB: TOTP
 static void eventFunctionTotpCB(lv_event_t *e) {
   // lv_obj_t *cont = (lv_obj_t *)lv_event_get_target(e);
@@ -144,7 +151,7 @@ static lv_obj_t *subAboutFunction(lv_obj_t *menu) {
   Serial.println("About function started");
 
   // spinner
-  lv_refr_now(NULL);
+  // lv_refr_now(NULL);
 
   /*Create a sub page*/
   lv_obj_t *pageSub = lv_menu_page_create(menu, NULL);
@@ -157,21 +164,25 @@ static lv_obj_t *subAboutFunction(lv_obj_t *menu) {
   registerDefaultEvents(labelAbout);
 
   char aboutText[256] = "";
-
+  /*
   strcpy(aboutText, "About Smart Watchy:\n - Last local IP\n   ");
   strcat(aboutText, lastLocalIP.c_str());
   strcat(aboutText, "\n - Last router IP\n   ");
   strcat(aboutText, lastGatewayIP.c_str());
   strcat(aboutText, "\n - WiFi MAC\n   ");
   strcat(aboutText, lastMACAdress.c_str());
-
+*/
+  snprintf(aboutText, sizeof(aboutText),
+           "About Smart Watchy:\n - Last local IP\n   %s\n - Last router IP\n   %s\n - WiFi MAC\n   %s\n",
+           lastLocalIP.c_str(), lastGatewayIP.c_str(), lastMACAdress.c_str());
+  /*
   // BLE
   uint8_t mac[6];
   char bleMAC[128] = "";
   esp_read_mac(mac, ESP_MAC_BT);  // ESP_MAC_BT = BLE MAC
   snprintf(bleMAC, 128, "\n - BLE MAC\n   %02X:%02X:%02X:%02X:%02X:%02X\n", mac[0], mac[1], mac[2], mac[3], mac[4], mac[5]);
   strcat(aboutText, bleMAC);
-
+*/
   lv_label_set_text(labelAbout, aboutText);
 
   return pageSub;
@@ -208,7 +219,7 @@ static lv_obj_t *subLoRaMsgFunction(lv_obj_t *menu) {
   Serial.println("LoRs Msg. function started");
 
   // spinner
-  lv_refr_now(NULL);
+  // lv_refr_now(NULL);
 
   /*Create a sub page*/
   lv_obj_t *pageSub = lv_menu_page_create(menu, NULL);
@@ -251,7 +262,7 @@ static lv_obj_t *subLoRaMsgFunction(lv_obj_t *menu) {
 
   return pageSub;
 }
-
+/*
 // sub page: Configure WiFi page
 static lv_obj_t *subWifiFunction(lv_obj_t *menu) {
   Serial.println("Wifi function started");
@@ -259,7 +270,7 @@ static lv_obj_t *subWifiFunction(lv_obj_t *menu) {
   // spinner
   lv_refr_now(NULL);
 
-  /*Create a sub page*/
+  // Create a sub page
   lv_obj_t *pageSub = lv_menu_page_create(menu, NULL);
   lv_obj_t *contSub = lv_menu_cont_create(pageSub);
 
@@ -277,13 +288,13 @@ static lv_obj_t *subWifiFunction(lv_obj_t *menu) {
 
   return pageSub;
 }
-
+*/
 // sub page: battery history page
 static lv_obj_t *subBatteryFunction(lv_obj_t *menu) {
   Serial.println("Battery function started");
 
   // spinner
-  lv_refr_now(NULL);
+  // lv_refr_now(NULL);
 
   /*Create a sub page*/
   lv_obj_t *pageSub = lv_menu_page_create(menu, NULL);
@@ -363,7 +374,7 @@ static lv_obj_t *subStepCounterFunction(lv_obj_t *menu) {
   Serial.println("Step counter function started");
 
   // spinner
-  lv_refr_now(NULL);
+  // lv_refr_now(NULL);
 
   /*Create a sub page*/
   lv_obj_t *pageSub = lv_menu_page_create(menu, NULL);
@@ -444,14 +455,14 @@ static void watch_type_event_cb(lv_event_t *e) {
     Serial.println("Watch type set to: AGENDA");
   }
 }
-
+/*
 static lv_obj_t *subWatchTypeFunction(lv_obj_t *menu) {
   Serial.println("Watch type function started");
 
   // Spinner/Refresh erzwingen
   lv_refr_now(NULL);
 
-  /* Sub-Page und Container erstellen */
+  // Sub-Page und Container erstellen
   lv_obj_t *pageSub = lv_menu_page_create(menu, NULL);
 
   // Wir nutzen hier ein einfaches Flex-Layout im Container, damit die Elemente untereinander stehen
@@ -503,6 +514,49 @@ static lv_obj_t *subWatchTypeFunction(lv_obj_t *menu) {
 
   return pageSub;
 }
+*/
+static lv_obj_t *subWatchTypeFunction(lv_obj_t *menu) {
+  Serial.println("Watch type function started");
+
+  // spinner
+  // lv_refr_now(NULL);
+
+  lv_obj_t *pageSub = lv_menu_page_create(menu, NULL);
+  lv_obj_t *contSub = lv_menu_cont_create(pageSub);
+  lv_obj_set_flex_flow(contSub, LV_FLEX_FLOW_COLUMN);
+
+  labelWatchType = lv_label_create(contSub);
+  lv_obj_set_style_text_font(labelWatchType, &lv_font_montserrat_24, LV_PART_MAIN);
+  lv_obj_set_style_text_color(labelWatchType, color_text, LV_PART_MAIN);
+  lv_label_set_text(labelWatchType, "Watch Type");
+  registerDefaultEvents(labelWatchType);
+
+  static const char *btn_map[] = { "Analog", "\n", "Digital", "\n", "QlockTwo", "\n", "Agenda", "" };
+
+  lv_obj_t *radio_matrix = lv_buttonmatrix_create(contSub);
+  lv_buttonmatrix_set_map(radio_matrix, btn_map);
+  lv_obj_set_width(radio_matrix, lv_pct(100));
+  lv_obj_set_height(radio_matrix, 240);
+
+  lv_obj_set_style_bg_opa(radio_matrix, LV_OPA_TRANSP, LV_PART_MAIN);
+  lv_obj_set_style_border_width(radio_matrix, 0, LV_PART_MAIN);
+  lv_obj_set_style_radius(radio_matrix, 8, LV_PART_ITEMS);
+  lv_obj_set_style_text_font(radio_matrix, &lv_font_montserrat_24, LV_PART_ITEMS);
+
+  lv_buttonmatrix_set_one_checked(radio_matrix, true);
+  lv_buttonmatrix_set_button_ctrl_all(radio_matrix, LV_BUTTONMATRIX_CTRL_CHECKABLE);
+
+  uint32_t selected_id = 3;
+  if (watchType == ANALOGUE_WATCH) selected_id = 0;
+  else if (watchType == DIGITAL_WATCH) selected_id = 1;
+  else if (watchType == QLOCKTWO_WATCH) selected_id = 2;
+
+  lv_buttonmatrix_set_button_ctrl(radio_matrix, selected_id, LV_BUTTONMATRIX_CTRL_CHECKED);
+
+  lv_obj_add_event_cb(radio_matrix, watch_type_event_cb, LV_EVENT_VALUE_CHANGED, NULL);
+
+  return pageSub;
+}
 
 // sub page: TOTP page
 // Diese Funktion wird vom Timer aufgerufen (z.B. jede Sekunde)
@@ -527,7 +581,7 @@ static lv_obj_t *subTotpFunction(lv_obj_t *menu) {
   Serial.println("TOTP function started");
 
   // spinner
-  lv_refr_now(NULL);
+  // lv_refr_now(NULL);
 
   /*Create a sub page*/
   lv_obj_t *pageSub = lv_menu_page_create(menu, NULL);
@@ -568,7 +622,7 @@ static lv_obj_t *subRefreshDataFunction(lv_obj_t *menu) {
   Serial.println("Fresh data function started");
 
   // spinner
-  lv_refr_now(NULL);
+  // lv_refr_now(NULL);
 
   /*Create a sub page*/
   lv_obj_t *pageSub = lv_menu_page_create(menu, NULL);
@@ -633,8 +687,9 @@ void menuHandler() {
   lv_label_set_text(back_button_label, LV_SYMBOL_LEFT " Back");
 
   // Gemeinsamer Style für alle Menü-Container (Kacheln)
-  static lv_style_t styleCont;
-  lv_style_init(&styleCont);
+  if (!stylesInitialized) {
+    lv_style_init(&styleCont);
+  }
   lv_style_set_bg_color(&styleCont, item_bg_color);
   lv_style_set_bg_opa(&styleCont, LV_OPA_COVER);
   lv_style_set_radius(&styleCont, 10);  // Schön abgerundete Ecken
@@ -645,8 +700,10 @@ void menuHandler() {
   lv_style_set_margin_right(&styleCont, 8);   // Abstand zum Displayrand rechts
 
   // Gemeinsamer Style für die Labeltexte
-  static lv_style_t styleLabel;
-  lv_style_init(&styleLabel);
+  if (!stylesInitialized) {
+    lv_style_init(&styleLabel);
+    stylesInitialized = true;
+  }
   lv_style_set_text_font(&styleLabel, &lv_font_montserrat_26);  // Etwas schlanker als 34 für Icon-Platz
   lv_style_set_text_color(&styleLabel, text_color_main);
 
@@ -737,7 +794,7 @@ void menuHandler() {
   lv_obj_add_style(label, &styleLabel, 0);
   lv_label_set_text(label, LV_SYMBOL_LIST "  About");  // Info-i Icon
   lv_menu_set_load_page_event(menu, cont, subAboutFunction(menu));
-
+  /*
   // --- SYSTEM SEPARATOR (Dezente Linie statt Unterstrichen) ---
   cont = lv_menu_cont_create(pageMain);
   lv_obj_set_size(cont, lv_pct(100), 20);
@@ -757,13 +814,13 @@ void menuHandler() {
   lv_obj_add_style(label, &styleLabel, 0);
   lv_label_set_text(label, LV_SYMBOL_WIFI "  WiFi");  // WiFi-Icon
   lv_menu_set_load_page_event(menu, cont, subWifiFunction(menu));
-
+*/
   // spinner löschen
   lv_obj_delete(spinner);
 
   lv_menu_set_page(menu, pageMain);
 }
-
+/*
 static bool setupWifi() {
   Serial.println("Setup WiFi started");
 
@@ -815,3 +872,4 @@ static bool setupWifi() {
     return false;
   }
 }
+*/

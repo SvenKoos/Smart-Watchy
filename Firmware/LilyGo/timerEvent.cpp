@@ -1,6 +1,6 @@
 #include <lvgl.h>
 #include <LilyGoLib.h>
-#include <WiFiManager.h>
+// #include <WiFiManager.h>
 
 #include "timerEvent.h"
 #include "watchFace.h"
@@ -79,9 +79,16 @@ void stopBrightnessTimer() {
 
 void displayWakeUp() {
   // Display & Touch
+  /*
   instance.pmu.disableALDO3();
   delay(10);
   instance.pmu.enableALDO3();
+  delay(30);  // Zeit geben, damit der Display-Chip booten kann
+*/
+  // Display & Touch
+  instance.powerControl(POWER_DISPLAY, false);
+  delay(10);
+  instance.powerControl(POWER_DISPLAY, true);
   delay(30);  // Zeit geben, damit der Display-Chip booten kann
 }
 

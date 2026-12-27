@@ -1,8 +1,7 @@
 #include <lvgl.h>
 #include <LilyGoLib.h>
 #include <WiFi.h>
-#include <NimBLEDevice.h>
-#include <WiFiManager.h>
+// #include <WiFiManager.h>
 #include <HTTPClient.h>
 #include <NTPClient.h>
 #include <Arduino_JSON.h>
@@ -208,7 +207,7 @@ alertData getAlertData(const String gatewayIP, const String macAdress) {
   http.end();
   return currentAlerts;
 }
-
+/*
 void vibMotor() {
   // Stromversorgung für den DRV2605-Treiber auf der T-Watch-S3 aktivieren
   instance.pmu.enableBLDO2();
@@ -235,6 +234,28 @@ void vibMotor() {
   // 51 Transition Hum  Sanftes Ansteigen
   // 58 Long Buzz Für Anrufe / Wecker
   // play the effect
+  instance.drv.run();
+}
+*/
+void vibMotor() {
+  // Stromversorgung für den DRV2605-Treiber auf der T-Watch-S3 aktivieren
+  auto *ch = instance.pmic.getChannel();
+  if (ch != nullptr) {
+    ch->setVoltage(AXP2101Channel::CH_BLDO2, 3300);
+    ch->enable(AXP2101Channel::CH_BLDO2, true);
+  }
+  delay(5);  // Kurze Pause, damit die Spannung am Chip stabil steht
+
+  instance.drv.selectLibrary(1);
+  // Falls MODE_INTTRIG nicht im Scope liegt, hier den passenden Enum-/0-Wert aus HapticDriver_DRV2605 nutzen
+  instance.drv.setMode(HapticMode::INTERNAL_TRIGGER);
+  // useERM() existiert in HapticDriver_DRV2605 nicht mehr (ggf. Aktuator-Konfiguration im Header prüfen)
+
+  instance.drv.setWaveform(0, 47);  // Buzz 100% (lang)
+  instance.drv.setWaveform(1, 47);  // Direkt nochmal ohne Pause
+  instance.drv.setWaveform(2, 47);  // Und ein drittes Mal
+  instance.drv.setWaveform(3, 12);  // Triple Click als "Abschluss-Rüttler"
+  instance.drv.setWaveform(4, 0);   // Ende
   instance.drv.run();
 }
 
@@ -585,5 +606,5 @@ void updateAndSortAgenda() {
 void resetAgenda() {
   // Array komplett zurücksetzen!
   memset(allAgendaItems, 0, sizeof(allAgendaItems));
-  int agendaCount = 0;
+  agendaCount = 0;
 }
