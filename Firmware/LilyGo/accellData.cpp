@@ -36,8 +36,14 @@ accellData getAccellData() {
       currentAccelleration.zAccell = accData.raw.z;
     }
 
-    // Schrittstand direkt über BMASensorHelper abfragen (vermeidet harten Cast auf SensorBMA423)
-    currentAccelleration.stepCounter = instance.getStepCounter();
+    auto status = instance.getRuntimeStatus();
+    currentAccelleration.stepCounter = status.stepCount;
+
+    Serial.printf("Steps -> count:%u events:%u lastEvent:%d model:%d\n",
+                  status.stepCount,
+                  status.stepEvents,
+                  static_cast<int>(status.lastEvent),
+                  static_cast<int>(instance.detectedModel));
   }
 
   currentAccelleration.isMoved = ((abs(oldAccelX - currentAccelleration.xAccell) > MAX_ACCEL_QUIET) || (abs(oldAccelY - currentAccelleration.yAccell) > MAX_ACCEL_QUIET) || (abs(oldAccelZ - currentAccelleration.zAccell) > MAX_ACCEL_QUIET));
@@ -83,22 +89,26 @@ void setupAccellData() {
 
   // Zuerst alle unerwünschten Interrupts auf PIN1 deaktivieren (Step-IRQ, Activity, Tilt, Any/No-Motion)
   switch (instance.detectedModel) {
-    case DetectedModel::BMA423: {
-      instance.bma423.enableInterrupt(
+    case DetectedModel::BMA423:
+      {
+        instance.bma423.enableInterrupt(
           InterruptPinMap::PIN1,
           BMA423_STEP_CNTR_INT | BMA423_ACTIVITY_INT | BMA423_TILT_INT | BMA423_ANY_NO_MOTION_INT,
           false);
-      instance.bma423.enableStepCounter(true, 1, false); // Zählt intern weiter, kein IRQ
-      instance.bma423.selectTapType(TapType::DOUBLE_TAP);
-      instance.bma423.enableTapDetector(true, true, InterruptPinMap::PIN1);
-      instance.bma423.enableInterrupt(InterruptPinMap::PIN1, BMA423_WAKEUP_INT, true);
-      break;
-    }
-    case DetectedModel::BMA456H: {
-      instance.bma456h.enableStepCounter(true, 1, false);
-      instance.bma456h.enableTapDetector(true, true, InterruptPinMap::PIN1);
-      break;
-    }
+        instance.bma423.enableStepCounter(true, 1, true); 
+        instance.bma423.enableStepDetector(true, true);
+        instance.bma423.selectTapType(TapType::DOUBLE_TAP);
+        instance.bma423.enableTapDetector(true, true, InterruptPinMap::PIN1);
+        instance.bma423.enableInterrupt(InterruptPinMap::PIN1, BMA423_WAKEUP_INT, true);
+        break;
+      }
+    case DetectedModel::BMA456H:
+      {
+        instance.bma456h.enableStepCounter(true, 1, true);
+        instance.bma456h.enableStepDetector(true, true);
+        instance.bma456h.enableTapDetector(true, true, InterruptPinMap::PIN1);
+        break;
+      }
     default:
       break;
   }
