@@ -146,6 +146,25 @@ static void eventFunctionTotpCB(lv_event_t *e) {
   }
 }
 
+// sub CB: Refresh Data
+static void eventFunctionRefreshDataCB(lv_event_t *e) {
+  // lv_obj_t *cont = (lv_obj_t *)lv_event_get_target(e);
+  // lv_obj_t *menu = (lv_obj_t *)lv_event_get_user_data(e);
+
+  // 1. Den Event-Code abrufen
+  lv_event_code_t code = lv_event_get_code(e);
+
+  // 2. Den Code prüfen
+  if (code == LV_EVENT_CLICKED) {
+    Serial.println("Refresh Data Pressed");
+
+    weatherIntervalCounter = -1;
+    locationIntervalCounter = -1;
+
+    startBrightnessTimer(BRIGHTNESS_TIMEOUT_MENU);
+  }
+}
+
 // sub page: About page
 static lv_obj_t *subAboutFunction(lv_obj_t *menu) {
   Serial.println("About function started");
@@ -634,9 +653,6 @@ static lv_obj_t *subRefreshDataFunction(lv_obj_t *menu) {
   lv_label_set_long_mode(labelRefreshData, LV_LABEL_LONG_WRAP);
   registerDefaultEvents(labelRefreshData);
 
-  weatherIntervalCounter = -1;
-  locationIntervalCounter = -1;
-
   char refreshDataText[256] = "";
   strcpy(refreshDataText, "Refresh of WiFi, location, weather and message data requested. Please expect up to 1min delay.\n");
   lv_label_set_text(labelRefreshData, refreshDataText);
@@ -744,7 +760,7 @@ void menuHandler() {
   // --- ITEM: Refresh Data ---
   cont = lv_menu_cont_create(pageMain);
   lv_obj_add_style(cont, &styleCont, 0);
-  lv_obj_add_event_cb(cont, eventGestureDefaultCB, LV_EVENT_CLICKED, NULL);
+  lv_obj_add_event_cb(cont, eventFunctionRefreshDataCB, LV_EVENT_CLICKED, NULL);
   label = lv_label_create(cont);
   lv_obj_add_style(label, &styleLabel, 0);
   lv_label_set_text(label, LV_SYMBOL_REFRESH "  New Data");  // Refresh Icon
