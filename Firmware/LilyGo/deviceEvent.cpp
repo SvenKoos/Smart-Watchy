@@ -216,6 +216,7 @@ static void device_event_cb(const DeviceEvent& event, void* user_data) {
             showAlert(allAlerts[alertIndex], alertIndex, currentAlerts.count);
 
             newAlertsIndicator = false;
+            Serial.println("Reseting new alerts indicator 4");
           }
         } else if (guiState == ALERT_STATE) {
           Serial.println("DoubleTap event: alert state");
@@ -256,13 +257,14 @@ static void alertEventCB(lv_event_t* e) {
   // set brightness
   startBrightnessTimer(BRIGHTNESS_TIMEOUT_DEFAULT);
 
-  newAlertsIndicator = false;
-
   if ((guiState == ALERT_STATE) && (lv_event_get_code(e) == LV_EVENT_GESTURE)) {
     // 500ms Sperrzeit nach der letzten erfolgreichen Geste
     if (lv_tick_elaps(last_gesture_time) < 500) {
       return;
     }
+
+    newAlertsIndicator = false;
+    Serial.println("Reseting new alerts indicator 5");
 
     lv_dir_t dir = lv_indev_get_gesture_dir(lv_indev_active());
     switch (dir) {

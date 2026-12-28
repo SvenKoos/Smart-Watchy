@@ -148,6 +148,7 @@ alertData getAlertData(const String gatewayIP, const String macAdress) {
 
       if ((oldNo != newNo) || (oldMin != newMin) || (oldMax != newMax)) {
         newAlertsIndicator = true;
+        Serial.println("Setting new alerts indicator 1");
 
         if (currentPower.batteryPercent > 5) {
           vibMotor();
@@ -179,10 +180,12 @@ alertData getAlertData(const String gatewayIP, const String macAdress) {
         extractAgendaFromAlerts(currentAlerts.count);
         updateAndSortAgenda();
       } else {
-        newAlertsIndicator = false;
+        // newAlertsIndicator = false;
+        // Serial.println("Reseting new alerts indicator 2");
       }
     } else {
-      newAlertsIndicator = false;
+      // newAlertsIndicator = false;
+      // Serial.println("Reseting new alerts indicator 3");
     }
 
     Serial.print("getAlertData No. of alerts: ");
