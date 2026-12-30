@@ -1,6 +1,5 @@
 #include <lvgl.h>
 #include <LilyGoLib.h>
-// #include <WiFiManager.h>
 
 #include "timerEvent.h"
 #include "watchFace.h"

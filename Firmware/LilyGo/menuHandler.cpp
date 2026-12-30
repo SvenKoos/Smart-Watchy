@@ -1,6 +1,5 @@
 #include <lvgl.h>
 #include <LilyGoLib.h>
-// #include <WiFiManager.h>
 #include <esp_mac.h>
 #include <esp_system.h>
 

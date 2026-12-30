@@ -1,6 +1,5 @@
 #include <lvgl.h>
 #include <LilyGoLib.h>
-// #include <WiFiManager.h>
 #include <Arduino_JSON.h>
 #include <string>
 

@@ -1,6 +1,5 @@
 #include <lvgl.h>
 #include <LilyGoLib.h>
-// #include <WiFiManager.h>
 #include <cmath>
 
 #include "watchFace.h"
@@ -14,6 +13,10 @@
 #include "config.h"
 #include "settings.h"
 #include "timerEvent.h"
+#include "watchFaceAnalog.h"
+#include "watchFaceQlockTwo.h"
+#include "watchFaceAgenda.h"
+#include "watchFaceDigital.h"
 
 extern accellData currentAccelleration;
 extern alertData currentAlerts;
@@ -32,17 +35,15 @@ extern lv_color_t color_text;
 
 extern int watchType;
 
-extern agendaItem allAgendaItems[AGENDA_MAX_NO];
-extern int agendaCount;
-
-static lv_obj_t *screen;
-static lv_style_t styleMicro;
-static lv_style_t styleSmall;
-static lv_style_t styleMedium;
-static lv_style_t styleLarge;
-
 LV_FONT_DECLARE(emoji);
 static lv_font_t watchface_font;
+
+static lv_obj_t *screen;
+
+lv_style_t styleMicro;
+lv_style_t styleSmall;
+lv_style_t styleMedium;
+lv_style_t styleLarge;
 
 void watchFaceSetup() {
   // styles
@@ -103,12 +104,12 @@ void drawWatchFace() {
   // Inhalt des Screens löschen
   lv_obj_clean(screen);
 
-  if (currentAccelleration.isMoved) {
-    if ((watchType != QLOCKTWO_WATCH) && (watchType != AGENDA_WATCH))
+  if (watchType == DIGITAL_WATCH) {
+    // digital clock
+    if (currentAccelleration.isMoved) {
       drawBattery();
 
-    if (WIFI_CONNECTED) {
-      if ((watchType != QLOCKTWO_WATCH) && (watchType != AGENDA_WATCH)) {
+      if (WIFI_CONNECTED) {
         drawWeather();
 
         // Aktuelle Systemzeit als Unix-Timestamp holen
@@ -117,101 +118,75 @@ void drawWatchFace() {
         drawSolarArc(currentWeather.currentSunrise, currentWeather.currentSunset, (uint32_t)now);
 
         drawUVI(currentWeather.uvi);
-      }
 
-      if (newAlertsIndicator == true) {
-        drawAlert();
+        if (newAlertsIndicator == true) {
+          drawAlert();
+        }
+      }
+      drawSteps();
+    }
+
+    struct tm timeinfo;
+    if (getLocalTime(&timeinfo)) {
+      drawDigitalClock(timeinfo);
+    }
+  } else if (watchType == ANALOGUE_WATCH) {
+    // analogue clock
+    if (currentAccelleration.isMoved) {
+      drawBattery();
+
+      if (WIFI_CONNECTED) {
+        drawWeather();
+
+        // Aktuelle Systemzeit als Unix-Timestamp holen
+        time_t now;
+        time(&now);
+        drawSolarArc(currentWeather.currentSunrise, currentWeather.currentSunset, (uint32_t)now);
+
+        drawUVI(currentWeather.uvi);
+
+        if (newAlertsIndicator == true) {
+          drawAlert();
+        }
+      }
+      drawSteps();
+    }
+
+    struct tm timeinfo;
+    if (getLocalTime(&timeinfo)) {
+      drawAnalogClock(timeinfo);
+    }
+  } else if (watchType == QLOCKTWO_WATCH) {
+    // Qlock 2
+    if (currentAccelleration.isMoved) {
+      if (WIFI_CONNECTED) {
+        if (newAlertsIndicator == true) {
+          drawAlert();
+        }
       }
     }
 
-    if ((watchType != QLOCKTWO_WATCH) && (watchType != AGENDA_WATCH))
-      drawSteps();
-  }
-
-  if (watchType == DIGITAL_WATCH) {
-    // digital clock
-    drawDate();
-    drawTime();
-  } else if (watchType == ANALOGUE_WATCH) {
-    // analogue clock
-    drawAnalogClock();
-  } else if (watchType == QLOCKTWO_WATCH) {
-    // Qlock 2
-    drawQlockTwo();
+    struct tm timeinfo;
+    if (getLocalTime(&timeinfo)) {
+      drawQlockTwo(timeinfo);
+    }
   } else if (watchType == AGENDA_WATCH) {
     // agenda
-    drawAgendaWatchface();
+    if (currentAccelleration.isMoved) {
+      if (WIFI_CONNECTED) {
+        if (newAlertsIndicator == true) {
+          drawAlert();
+        }
+      }
+    }
+
+    time_t now;
+    time(&now);
+    drawAgendaWatchface(now);
   }
 
   // draw the screen
   lv_scr_load(screen);
-}
-
-void drawTime() {
-  // Create a label on the active screen
-  lv_obj_t *label = lv_label_create(screen);
-
-  // Assign the style to the label
-  lv_obj_add_style(label, &styleLarge, LV_PART_MAIN);
-
-  // position the label
-  lv_obj_align(label, LV_ALIGN_TOP_LEFT, 10, 5);
-
-  // set text color according to schema
-  lv_obj_set_style_text_color(label, GetTheme(THEME_TIME_DATA), 0);
-
-  // Set the label text
-  struct tm timeinfo;
-  if (getLocalTime(&timeinfo)) {
-    char buf[6];
-    snprintf(buf, sizeof(buf), "%02d:%02d", timeinfo.tm_hour, timeinfo.tm_min);
-
-    lv_label_set_text(label, buf);
-  } else
-    lv_label_set_text(label, "Error");
-}
-
-void drawDate() {
-  const char *month_names[] = {
-    "Jan", "Feb", "Mar", "Apr",
-    "May", "Jun", "Jul", "Aug",
-    "Sep", "Oct", "Nov", "Dec"
-  };
-
-  const char *weekday_names[] = {
-    "Sunday", "Monday", "Tuesday", "Wednesday",
-    "Thursday", "Friday", "Saturday"
-  };
-
-  lv_obj_t *labelDay = lv_label_create(screen);
-  lv_obj_t *labelMonth = lv_label_create(screen);
-  lv_obj_t *labelDayWeek = lv_label_create(screen);
-
-  lv_obj_add_style(labelDay, &styleMedium, LV_PART_MAIN);
-  lv_obj_add_style(labelMonth, &styleSmall, LV_PART_MAIN);
-  lv_obj_add_style(labelDayWeek, &styleMicro, LV_PART_MAIN);
-
-  lv_obj_set_style_text_color(labelDay, GetTheme(THEME_DATE_DATA), 0);
-  lv_obj_set_style_text_color(labelMonth, GetTheme(THEME_DATE_DATA), 0);
-  lv_obj_set_style_text_color(labelDayWeek, GetTheme(THEME_DATE_DATA), 0);
-
-  struct tm timeinfo;
-  if (getLocalTime(&timeinfo)) {
-    char buf[4];
-    int day = timeinfo.tm_mday;  // 1–31
-    snprintf(buf, sizeof(buf), "%d", day);
-    lv_label_set_text(labelDay, buf);
-
-    int month = timeinfo.tm_mon;  // 0–11
-    lv_label_set_text(labelMonth, month_names[month]);
-
-    int wday = timeinfo.tm_wday;  // 0–6
-    lv_label_set_text(labelDayWeek, weekday_names[wday]);
-
-    lv_obj_align(labelDayWeek, LV_ALIGN_TOP_LEFT, 10, 68);
-    lv_obj_align(labelDay, LV_ALIGN_TOP_RIGHT, -180, 93);
-    lv_obj_align(labelMonth, LV_ALIGN_TOP_LEFT, 65, 95);
-  }
 }
 
 void drawSteps() {
@@ -524,150 +499,6 @@ void drawAlert() {
   lv_obj_set_style_border_opa(alert_frame, LV_OPA_COVER, 0);
 }
 
-// Speicher für die Koordinaten der Zeiger (X0, Y0, X1, Y1)
-static lv_point_precise_t hour_points[2] = { { 60, 60 }, { 60, 30 } };
-static lv_point_precise_t min_points[2] = { { 60, 60 }, { 60, 15 } };
-
-void drawAnalogClock() {
-  lv_color_t main_white = color_text;
-  lv_color_t minor_gray = lv_palette_lighten(LV_PALETTE_GREY, 2);
-  lv_color_t accent_color = GetTheme(THEME_DATE_DATA);
-
-  // 1. Haupt-Container (120x120)
-  lv_obj_t *clock_cont = lv_obj_create(lv_screen_active());
-  lv_obj_set_size(clock_cont, 120, 120);
-  lv_obj_align(clock_cont, LV_ALIGN_TOP_LEFT, 12, 12);
-  lv_obj_set_style_bg_opa(clock_cont, LV_OPA_TRANSP, 0);
-  lv_obj_set_style_border_width(clock_cont, 0, 0);
-  lv_obj_set_style_pad_all(clock_cont, 0, 0);
-  lv_obj_set_scrollbar_mode(clock_cont, LV_SCROLLBAR_MODE_OFF);
-
-  // 2. Das Ziffernblatt (Skala für 24 Stunden)
-  lv_obj_t *scale = lv_scale_create(clock_cont);
-  lv_obj_set_size(scale, 120, 120);
-  lv_obj_center(scale);
-
-  lv_scale_set_mode(scale, LV_SCALE_MODE_ROUND_INNER);
-  lv_scale_set_rotation(scale, 270);  // Mitternacht / 24 Uhr oben
-  lv_scale_set_angle_range(scale, 360);
-
-  // 24 Stunden Skalierung
-  lv_scale_set_range(scale, 0, 24);
-  lv_scale_set_total_tick_count(scale, 25);  // Striche für jede Stunde
-  lv_scale_set_major_tick_every(scale, 6);   // Hauptstriche alle 6 Stunden (24, 6, 12, 18)
-
-  // Styles für Striche
-  lv_obj_set_style_length(scale, 8, LV_PART_INDICATOR);
-  lv_obj_set_style_length(scale, 4, LV_PART_ITEMS);
-  lv_obj_set_style_line_color(scale, main_white, LV_PART_INDICATOR);
-  lv_obj_set_style_line_color(scale, minor_gray, LV_PART_ITEMS);
-  lv_obj_set_style_line_width(scale, 2, LV_PART_INDICATOR);
-
-  lv_obj_set_style_arc_color(scale, minor_gray, LV_PART_MAIN);
-  lv_obj_set_style_arc_width(scale, 1, LV_PART_MAIN);
-
-  lv_obj_set_style_text_opa(scale, LV_OPA_TRANSP, LV_PART_MAIN);
-
-  // ==========================================
-  // 24H BESCHRIFTUNG VIA LABELS
-  // ==========================================
-
-  // 24 Uhr / Mitternacht (Oben)
-  lv_obj_t *lbl_24 = lv_label_create(clock_cont);
-  lv_obj_set_style_text_font(lbl_24, &lv_font_montserrat_12, 0);
-  lv_obj_set_style_text_color(lbl_24, main_white, 0);
-  lv_label_set_text(lbl_24, "24");
-  lv_obj_align(lbl_24, LV_ALIGN_TOP_MID, 0, 12);
-
-  // 12 Uhr / Mittag (Unten)
-  lv_obj_t *lbl_12 = lv_label_create(clock_cont);
-  lv_obj_set_style_text_font(lbl_12, &lv_font_montserrat_12, 0);
-  lv_obj_set_style_text_color(lbl_12, main_white, 0);
-  lv_label_set_text(lbl_12, "12");
-  lv_obj_align(lbl_12, LV_ALIGN_BOTTOM_MID, 0, -12);
-
-  // 18 Uhr / Abend (Links)
-  lv_obj_t *lbl_18 = lv_label_create(clock_cont);
-  lv_obj_set_style_text_font(lbl_18, &lv_font_montserrat_12, 0);
-  lv_obj_set_style_text_color(lbl_18, main_white, 0);
-  lv_label_set_text(lbl_18, "18");
-  lv_obj_align(lbl_18, LV_ALIGN_LEFT_MID, 12, 0);
-
-  // 6 Uhr / Morgen (Rechts)
-  lv_obj_t *lbl_6 = lv_label_create(clock_cont);
-  lv_obj_set_style_text_font(lbl_6, &lv_font_montserrat_12, 0);
-  lv_obj_set_style_text_color(lbl_6, main_white, 0);
-  lv_label_set_text(lbl_6, "6");
-  lv_obj_align(lbl_6, LV_ALIGN_RIGHT_MID, -12, 0);
-
-  // 3. Datumsanzeige (Gerahmt, links neben der "6")
-  lv_obj_t *date_label = lv_label_create(clock_cont);
-  lv_obj_set_style_text_font(date_label, &lv_font_montserrat_16, 0);
-  lv_obj_set_style_text_color(date_label, accent_color, 0);
-
-  lv_obj_set_style_border_width(date_label, 1, 0);
-  lv_obj_set_style_border_color(date_label, accent_color, 0);
-  lv_obj_set_style_radius(date_label, 3, 0);
-
-  lv_obj_set_style_pad_left(date_label, 3, 0);
-  lv_obj_set_style_pad_right(date_label, 3, 0);
-  lv_obj_set_style_pad_top(date_label, 1, 0);
-  lv_obj_set_style_pad_bottom(date_label, 1, 0);
-
-  lv_obj_set_style_min_width(date_label, 22, 0);
-  lv_obj_set_style_text_align(date_label, LV_TEXT_ALIGN_CENTER, 0);
-
-  lv_obj_align(date_label, LV_ALIGN_RIGHT_MID, -25, 0);
-
-  // 4. Zeiger (Stunde)
-  lv_obj_t *hour_line = lv_line_create(clock_cont);
-  lv_line_set_points(hour_line, hour_points, 2);
-  lv_obj_set_style_line_width(hour_line, 4, 0);
-  lv_obj_set_style_line_color(hour_line, main_white, 0);
-  lv_obj_set_style_line_rounded(hour_line, true, 0);
-
-  // 5. Zeiger (Minute)
-  lv_obj_t *min_line = lv_line_create(clock_cont);
-  lv_line_set_points(min_line, min_points, 2);
-  lv_obj_set_style_line_width(min_line, 2, 0);
-  lv_obj_set_style_line_color(min_line, minor_gray, 0);
-  lv_obj_set_style_line_rounded(min_line, true, 0);
-
-  struct tm timeinfo;
-  int hours = 0;
-  int minutes = 0;
-  int day = 0;
-
-  if (getLocalTime(&timeinfo)) {
-    hours = timeinfo.tm_hour;
-    minutes = timeinfo.tm_min;
-    day = timeinfo.tm_mday;
-  }
-
-  lv_label_set_text_fmt(date_label, "%02d", day);
-
-  const int cx = 60;
-  const int cy = 60;
-
-  const int hour_len = 28;
-  const int min_len = 42;
-
-  // Minutenseiger: Bleibt wie gewohnt (1 Volldrehung = 60 Min = 360°)
-  double min_angle = (minutes * 6.0) * M_PI / 180.0 - M_PI_2;
-
-  // 24H Stundenzeiger: 360° / 24h = 15° pro Stunde (plus 0.25° pro Minute für fließenden Übergang)
-  double hour_angle = (hours * 15.0 + minutes * 0.25) * M_PI / 180.0 - M_PI_2;
-
-  hour_points[1].x = cx + cos(hour_angle) * hour_len;
-  hour_points[1].y = cy + sin(hour_angle) * hour_len;
-
-  min_points[1].x = cx + cos(min_angle) * min_len;
-  min_points[1].y = cy + sin(min_angle) * min_len;
-
-  lv_obj_invalidate(hour_line);
-  lv_obj_invalidate(min_line);
-}
-
 void drawUVI(double uvi_val) {
   lv_obj_t *uvi_control;
   lv_obj_t *uvi_arc;
@@ -762,418 +593,4 @@ void drawUVI(double uvi_val) {
   char buf[16];
   lv_snprintf(buf, sizeof(buf), "%.1f", uvi_val);
   lv_label_set_text(uvi_label_value, buf);
-}
-
-// Hilfsfunktion: Setze Wortbereich auf aktiv
-void set_range(bool mask[10][11], int start_idx, int end_idx) {
-  for (int i = start_idx; i <= end_idx; i++) {
-    mask[i / 11][i % 11] = true;
-  }
-}
-
-lv_obj_t *matrix_labels[10][11];
-lv_obj_t *corner_dots[4];
-
-// Matrix der Buchstaben
-const char *grid = "ITLISASAMPM"
-                   "ACQUARTERDC"
-                   "TWENTYFIVEX"
-                   "HALFSTENFTO"
-                   "PASTERUNINE"
-                   "ONESIXTHREE"
-                   "FOURFIVETWO"
-                   "EIGHTELEVEN"
-                   "SEVENTWELVE"
-                   "TENSEOCLOCK";
-
-void drawQlockTwo() {
-  // --------------------
-  // get time
-  struct tm timeinfo;
-  int hour;
-  int minute;
-  if (!getLocalTime(&timeinfo)) {
-    return;
-  }
-  char buf[6];
-  snprintf(buf, sizeof(buf), "%02d:%02d", timeinfo.tm_hour, timeinfo.tm_min);
-  hour = timeinfo.tm_hour;
-  minute = timeinfo.tm_min;
-
-  // ----------------------------
-  // create watch
-  lv_obj_t *cont = lv_obj_create(screen);
-  lv_obj_set_size(cont, 170, 170);
-  lv_obj_align(cont, LV_ALIGN_TOP_LEFT, 35, 35);  // Abstand 10 von links und oben
-  lv_obj_set_style_pad_all(cont, 0, 0);
-  lv_obj_set_style_border_width(cont, 0, 0);
-  lv_obj_set_style_bg_color(cont, color_bg, 0);
-  lv_obj_set_scrollbar_mode(cont, LV_SCROLLBAR_MODE_OFF);
-
-  // Grid-Layout erstellen
-  lv_obj_set_flex_flow(cont, LV_FLEX_FLOW_ROW_WRAP);
-
-  for (int i = 0; i < 110; i++) {
-    matrix_labels[i / 11][i % 11] = lv_label_create(cont);
-    lv_label_set_text_fmt(matrix_labels[i / 11][i % 11], "%c", grid[i]);
-    lv_obj_set_style_text_font(matrix_labels[i / 11][i % 11], &lv_font_unscii_8, 0);
-  }
-
-  // Corner Dots (Minimalistisch in den Ecken des 120x120 Bereichs)
-  // Erstelle die Dots direkt auf dem Screen, NICHT im cont
-  for (int i = 0; i < 4; i++) {
-    corner_dots[i] = lv_obj_create(screen);  // statt cont
-    lv_obj_set_size(corner_dots[i], 6, 6);
-    lv_obj_set_style_radius(corner_dots[i], LV_RADIUS_CIRCLE, 0);
-    lv_obj_set_style_border_width(corner_dots[i], 0, 0);  // Wichtig, damit sie keine Ränder haben
-  }
-  // Jetzt funktionieren die Align-Befehle, da sie sich auf den Screen beziehen
-  int x = 25;
-  lv_obj_align(corner_dots[0], LV_ALIGN_TOP_LEFT, x, x);
-  lv_obj_align(corner_dots[1], LV_ALIGN_TOP_RIGHT, -x, x);
-  lv_obj_align(corner_dots[2], LV_ALIGN_BOTTOM_LEFT, x, -x);
-  lv_obj_align(corner_dots[3], LV_ALIGN_BOTTOM_RIGHT, -x, -x);
-
-  // -----------------------
-  // update time on watch
-  bool mask[10][11] = { false };
-
-  // 1. "IT IS" immer aktiv
-  set_range(mask, 0, 1);
-  set_range(mask, 3, 4);
-
-  // 2. Minuten-Logik
-  int m = (minute / 5) * 5;
-
-  if (m == 5) set_range(mask, 28, 31);   // FIVE
-  if (m == 10) set_range(mask, 38, 39);  // TEN
-  if (m == 15) set_range(mask, 13, 19);  // QUARTER
-  if (m == 20) set_range(mask, 22, 27);  // TWENTY
-  if (m == 25) {
-    set_range(mask, 22, 27);
-    set_range(mask, 28, 31);
-  }                                      // TWENTY FIVE
-  if (m == 30) set_range(mask, 33, 36);  // HALF
-  if (m == 35) {
-    set_range(mask, 22, 27);
-    set_range(mask, 28, 31);
-  }                                          // TWENTY FIVE (vor der Stunde)
-  if (m == 40) { set_range(mask, 22, 27); }  // TWENTY (vor der Stunde)
-  if (m == 45) { set_range(mask, 13, 19); }  // QUARTER (vor der Stunde)
-  if (m == 50) { set_range(mask, 38, 41); }  // TEN (vor der Stunde)
-  if (m == 55) { set_range(mask, 28, 31); }  // FIVE (vor der Stunde)
-
-  if (m > 0 && m < 35) set_range(mask, 44, 47);  // PAST
-  if (m > 30) set_range(mask, 42, 43);           // TO
-
-  // 3. Stunden-Logik
-  // Korrektur: m >= 30, damit bei 12:30 bereits "HALF PAST" und "ONE" (bzw. die nächste Stunde) greift
-  int h = (m >= 30) ? (hour + 1) : hour;
-  if (h >= 12) h -= 12;  // 13:00 wird zu 1:00, 24:00 zu 0:00
-  if (h == 0) h = 12;    // 0:00 oder 12:00 auf 12 setzen
-
-  /* const char* grid="ITLISASAMPM" //  0-10
-                      "ACQUARTERDC" // 11-21
-                      "TWENTYFIVEX" // 22-32
-                      "HALFSTENFTO" // 33-43
-                      "PASTERUNINE" // 44-54
-                      "ONESIXTHREE" // 55-65
-                      "FOURFIVETWO" // 66-76
-                      "EIGHTELEVEN" // 77-87
-                      "SEVENTWELVE" // 88-98
-                      "TENSEOCLOCK";// 99-109 */
-  Serial.printf("Stunde: %d, Minute: %d\n", h, m);
-
-  switch (h) {
-    case 1: set_range(mask, 55, 57); break;    // ONE
-    case 2: set_range(mask, 74, 76); break;    // TWO
-    case 3: set_range(mask, 61, 65); break;    // THREE
-    case 4: set_range(mask, 66, 69); break;    // FOUR
-    case 5: set_range(mask, 70, 73); break;    // FIVE
-    case 6: set_range(mask, 58, 60); break;    // SIX
-    case 7: set_range(mask, 88, 92); break;    // SEVEN
-    case 8: set_range(mask, 77, 81); break;    // EIGHT
-    case 9: set_range(mask, 51, 54); break;    // NINE
-    case 10: set_range(mask, 99, 101); break;  // TEN
-    case 11: set_range(mask, 82, 87); break;   // ELEVEN
-    case 12: set_range(mask, 93, 98); break;   // TWELVE
-  }
-
-  if (m == 0) set_range(mask, 104, 109);  // OCLOCK
-
-  // UI Update
-  for (int r = 0; r < 10; r++) {
-    for (int c = 0; c < 11; c++) {
-      lv_obj_set_style_text_color(matrix_labels[r][c],
-                                  mask[r][c] ? GetTheme(THEME_TIME_DATA) : lv_palette_darken(LV_PALETTE_GREY, 4), 0);
-    }
-  }
-
-  // Dots
-  for (int i = 0; i < 4; i++) {
-    lv_obj_set_style_bg_color(corner_dots[i],
-                              (i < (minute % 5)) ? GetTheme(THEME_TIME_DATA) : lv_palette_darken(LV_PALETTE_GREY, 4), 0);
-  }
-}
-
-void drawAgendaHeader(lv_obj_t *parent) {
-  lv_obj_t *header = lv_obj_create(parent);
-  lv_obj_set_size(header, 240, 40);
-  lv_obj_align(header, LV_ALIGN_TOP_MID, 0, 0);
-
-  // --- Scrollen und Scrollbalken deaktivieren ---
-  lv_obj_remove_flag(header, LV_OBJ_FLAG_SCROLLABLE);
-  lv_obj_set_scrollbar_mode(header, LV_SCROLLBAR_MODE_OFF);
-
-  lv_obj_set_style_bg_opa(header, LV_OPA_TRANSP, 0);
-  lv_obj_set_style_border_width(header, 0, 0);
-  lv_obj_set_style_pad_left(header, 10, 0);
-  lv_obj_set_style_pad_right(header, 10, 0);
-  lv_obj_set_style_pad_top(header, 5, 0);
-
-  struct tm timeinfo;
-  if (getLocalTime(&timeinfo)) {
-    // Uhrzeit links
-    lv_obj_t *lbl_time = lv_label_create(header);
-    char time_buf[6];
-    snprintf(time_buf, sizeof(time_buf), "%02d:%02d", timeinfo.tm_hour, timeinfo.tm_min);
-    lv_label_set_text(lbl_time, time_buf);
-    lv_obj_set_style_text_color(lbl_time, GetTheme(THEME_TIME_DATA), 0);
-    lv_obj_set_style_text_font(lbl_time, &lv_font_montserrat_20, 0);
-    lv_obj_align(lbl_time, LV_ALIGN_LEFT_MID, 5, 5);
-
-    // Datum rechts
-    const char *month_names[] = { "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec" };
-    const char *wday_names[] = { "Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat" };
-
-    lv_obj_t *lbl_date = lv_label_create(header);
-    char date_buf[20];
-    snprintf(date_buf, sizeof(date_buf), "%s, %d %s",
-             wday_names[timeinfo.tm_wday],
-             timeinfo.tm_mday,
-             month_names[timeinfo.tm_mon]);
-
-    lv_label_set_text(lbl_date, date_buf);
-    lv_obj_set_style_text_color(lbl_date, GetTheme(THEME_DATE_DATA), 0);
-    lv_obj_set_style_text_font(lbl_date, &lv_font_montserrat_20, 0);
-    lv_obj_align(lbl_date, LV_ALIGN_RIGHT_MID, -5, 5);
-  }
-}
-
-#define COLOR_CARD_BG lv_palette_darken(LV_PALETTE_GREY, 4)  // Sehr dunkles Hintergrund-Grau
-#define COLOR_TIME lv_palette_darken(LV_PALETTE_GREY, 2)     // Sehr dunkles Hintergrund-Grau
-#define COLOR_SUB lv_palette_darken(LV_PALETTE_GREY, 1)      // Sehr dunkles Hintergrund-Grau
-
-#define COLOR_ACTIVE_CARD_BG lv_palette_lighten(LV_PALETTE_GREY, 1)  // Gut lesbares, helles Grau für Dezentes
-#define COLOR_ACTIVE_TIME lv_palette_lighten(LV_PALETTE_GREY, 2)     // Gut lesbares, helles Grau für Dezentes
-#define COLOR_ACTIVE_SUB lv_palette_lighten(LV_PALETTE_GREY, 4)      // Gut lesbares, helles Grau für Dezentes
-
-void drawAgendaWatchface(void) {
-  drawAgendaHeader(screen);
-
-  lv_obj_t *agenda_container = lv_obj_create(screen);
-  lv_obj_set_size(agenda_container, 240, 202);
-  lv_obj_align(agenda_container, LV_ALIGN_BOTTOM_MID, 0, 0);
-
-  lv_obj_set_flex_flow(agenda_container, LV_FLEX_FLOW_COLUMN);
-  lv_obj_set_flex_align(agenda_container, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
-
-  lv_obj_set_style_pad_all(agenda_container, 4, 0);
-  lv_obj_set_style_pad_row(agenda_container, 6, 0);
-  lv_obj_set_style_bg_opa(agenda_container, LV_OPA_TRANSP, 0);
-  lv_obj_set_style_border_width(agenda_container, 0, 0);
-
-  lv_obj_set_scroll_dir(agenda_container, LV_DIR_VER);
-  lv_obj_set_scrollbar_mode(agenda_container, LV_SCROLLBAR_MODE_AUTO);
-
-  registerAgendaEvents(agenda_container);
-
-  // Offset in Sekunden und Millisekunden ermitteln
-  int32_t tz_offset_sec = (int32_t)currentWeather.offset;
-  int64_t tz_offset_ms = (int64_t)tz_offset_sec * 1000LL;
-
-  time_t now_utc_sec;
-  time(&now_utc_sec);
-
-  // Systemzeit in UTC ms
-  uint64_t now_ms = (uint64_t)now_utc_sec * 1000ULL;
-
-  int visible_count = 0;
-
-  for (int i = 0; i < AGENDA_MAX_NO; i++) {
-    // 1. Ungültige/Leere Eintrags-Prüfung
-    if (allAgendaItems[i].startTime == 0 || allAgendaItems[i].endTime == 0) {
-      continue;
-    }
-
-    // Falls allAgendaItems[] bereits als UTC ms gespeichert ist:
-    uint64_t start_utc = allAgendaItems[i].startTime;
-    uint64_t end_utc = allAgendaItems[i].endTime;
-
-    // Falls time(&now_utc_sec) bereits Lokalzeit liefert:
-    uint64_t now_ms_local = (uint64_t)now_utc_sec * 1000ULL;
-    uint64_t now_ms_utc = now_ms_local - tz_offset_ms;  // 2 Stunden abziehen für UTC-Vergleich
-
-    // Jetzt stimmt der Vergleich mit den UTC-Terminen wieder:
-    if (now_ms_utc > end_utc) {
-      continue;  // Blendet abgelaufene Termine korrekt aus
-    }
-
-    visible_count++;
-    bool is_current = (now_ms_utc >= start_utc && now_ms_utc <= end_utc);
-
-    // --- TERMIN-KARTE ---
-    lv_obj_t *card = lv_obj_create(agenda_container);
-    lv_obj_set_width(card, 212);
-    lv_obj_set_height(card, LV_SIZE_CONTENT);
-    lv_obj_set_style_pad_all(card, 6, 0);
-    lv_obj_set_style_pad_row(card, 3, 0);  // Abstand zwischen Zeit, Titel, Bar
-    lv_obj_set_style_radius(card, 8, 0);
-
-    // Flex-Layout auf der Karte verhindert Überlappungen
-    lv_obj_set_flex_flow(card, LV_FLEX_FLOW_COLUMN);
-    lv_obj_set_flex_align(card, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START);
-
-    if (is_current) {
-      lv_obj_set_style_bg_color(card, COLOR_ACTIVE_CARD_BG, 0);
-      lv_obj_set_style_bg_opa(card, LV_OPA_30, 0);
-      lv_obj_set_style_border_color(card, COLOR_ACTIVE_CARD_BG, 0);
-      lv_obj_set_style_border_width(card, 2, 0);
-    } else {
-      lv_obj_set_style_bg_color(card, COLOR_CARD_BG, 0);
-      lv_obj_set_style_bg_opa(card, LV_OPA_10, 0);
-      lv_obj_set_style_border_color(card, COLOR_CARD_BG, 0);
-      lv_obj_set_style_border_width(card, 1, 0);
-    }
-
-    // --- 1. Zeit-Label (Umrechnung in lokale Zeit für die Anzeige) ---
-    // not for whole day events
-    uint64_t total_duration = end_utc - start_utc;
-    // 1. Prüfen, ob der UTC-Zeitstempel exakt auf Mitternacht (00:00) fällt
-    time_t start_utc_sec = (time_t)(start_utc / 1000ULL);
-    struct tm *tm_start_raw = gmtime(&start_utc_sec);
-    bool is_midnight_start = (tm_start_raw && tm_start_raw->tm_hour == 0 && tm_start_raw->tm_min == 0);
-    // Ganztägig = Startet um 00:00 UTC und dauert mindestens 24 Stunden (86.400.000 ms)
-    bool is_all_day = is_midnight_start && (total_duration >= 86400000ULL);
-
-    time_t start_local_sec = (time_t)(start_utc / 1000ULL);
-    time_t end_local_sec = (time_t)(end_utc / 1000ULL);
-    if (!is_all_day) {
-      start_local_sec = start_local_sec + tz_offset_sec;
-      end_local_sec = end_local_sec + tz_offset_sec;
-    }
-
-    struct tm *tm_start = gmtime(&start_local_sec);
-    char start_str[6];
-    if (tm_start) {
-      strftime(start_str, sizeof(start_str), "%H:%M", tm_start);
-    } else {
-      snprintf(start_str, sizeof(start_str), "--:--");
-    }
-
-    struct tm *tm_end = gmtime(&end_local_sec);
-    char end_str[6];
-    if (tm_end) {
-      strftime(end_str, sizeof(end_str), "%H:%M", tm_end);
-    } else {
-      snprintf(end_str, sizeof(end_str), "--:--");
-    }
-
-    char time_buf[32];
-    snprintf(time_buf, sizeof(time_buf), "%s %s - %s", is_current ? "• LIVE" : "•", start_str, end_str);
-
-    lv_obj_t *lbl_time = lv_label_create(card);
-    lv_label_set_text(lbl_time, time_buf);
-    lv_obj_set_style_text_color(lbl_time, is_current ? COLOR_ACTIVE_TIME : COLOR_TIME, 0);
-    lv_obj_set_style_text_font(lbl_time, &lv_font_montserrat_12, 0);
-
-    // --- 2. Titel-Label ---
-    lv_obj_t *lbl_title = lv_label_create(card);
-    lv_label_set_text(lbl_title, allAgendaItems[i].subject);
-    lv_label_set_long_mode(lbl_title, LV_LABEL_LONG_SCROLL_CIRCULAR);
-    lv_obj_set_width(lbl_title, 196);
-    lv_obj_set_style_text_color(lbl_title, is_current ? COLOR_ACTIVE_SUB : COLOR_SUB, 0);
-    lv_obj_set_style_text_font(lbl_title, &lv_font_montserrat_12, 0);
-
-    // --- 3. Fortschrittsbalken für aktive Termine ---
-    if (is_current) {
-      uint64_t total_duration = end_utc - start_utc;
-      int progress = 0;
-
-      const uint64_t ONE_DAY_MS = 86400000ULL;
-
-      if (total_duration > ONE_DAY_MS) {
-        // Mehrtägiger Termin: Fortschritt basierend auf dem heutigen Tag berechnen
-        time_t now_sec = (time_t)(now_ms_utc / 1000ULL) + tz_offset_sec;
-        struct tm *tm_now = gmtime(&now_sec);
-
-        uint64_t day_start_ms = now_ms_utc - ((tm_now->tm_hour * 3600 + tm_now->tm_min * 60 + tm_now->tm_sec) * 1000ULL);
-        uint64_t day_elapsed = (now_ms_utc > day_start_ms) ? (now_ms_utc - day_start_ms) : 0;
-
-        progress = (int)((day_elapsed * 100ULL) / ONE_DAY_MS);
-      } else if (total_duration > 0) {
-        // Normaler Tages-Termin: Regulärer Fortschritt
-        uint64_t elapsed = now_ms_utc - start_utc;
-        progress = (int)((elapsed * 100ULL) / total_duration);
-      }
-
-      // Begrenzung & Mindestbreite (mind. 5% sichtbare Füllung bei aktiven Terminen)
-      if (progress < 5) progress = 5;
-      if (progress > 100) progress = 100;
-
-      lv_obj_t *bar = lv_bar_create(card);
-      lv_obj_set_size(bar, 196, 4);  // Reduziert von 210 auf 196
-      lv_bar_set_value(bar, progress, LV_ANIM_OFF);
-      lv_obj_set_style_bg_color(bar, lv_palette_darken(LV_PALETTE_GREY, 2), LV_PART_MAIN);
-      lv_obj_set_style_bg_opa(bar, LV_OPA_COVER, LV_PART_MAIN);
-    }
-  }
-
-  // Leer-Zustand
-  if (visible_count == 0) {
-    lv_obj_t *empty_card = lv_obj_create(agenda_container);
-    lv_obj_set_width(empty_card, 228);
-    lv_obj_set_height(empty_card, 70);
-    lv_obj_set_style_bg_color(empty_card, COLOR_CARD_BG, 0);
-    lv_obj_set_style_bg_opa(empty_card, LV_OPA_10, 0);
-    lv_obj_set_style_border_width(empty_card, 1, 0);
-    lv_obj_set_style_border_color(empty_card, lv_palette_main(LV_PALETTE_GREY), 0);
-    lv_obj_set_style_radius(empty_card, 8, 0);
-
-    lv_obj_t *lbl_empty = lv_label_create(empty_card);
-    lv_label_set_text(lbl_empty, "No remaining agenda items.");
-    lv_obj_set_style_text_align(lbl_empty, LV_TEXT_ALIGN_CENTER, 0);
-    lv_obj_set_style_text_color(lbl_empty, lv_palette_main(LV_PALETTE_GREY), 0);
-    lv_obj_set_style_text_font(lbl_empty, &lv_font_montserrat_14, 0);
-    lv_obj_center(lbl_empty);
-  }
-}
-
-// sub CB: Default
-static void eventGestureAgendaCB(lv_event_t *e) {
-  // 1. Den Event-Code abrufen
-  lv_event_code_t code = lv_event_get_code(e);
-
-  // 2. Den Code prüfen
-  if ((code == LV_EVENT_SCROLL_END) || (code == LV_EVENT_GESTURE) || (code == LV_EVENT_SCROLL)) {
-
-    const char *name = lv_event_code_get_name(code);
-    if (name != NULL) {
-      Serial.print("Event code / name: ");
-      Serial.print(code, DEC);
-      Serial.print(" / ");
-      Serial.println(name);
-    } else {
-      Serial.print("Event code: ");
-      Serial.println(code, DEC);
-    }
-
-    startBrightnessTimer(BRIGHTNESS_TIMEOUT_DEFAULT);
-  }
-}
-
-static void registerAgendaEvents(lv_obj_t *cont) {
-  lv_obj_add_event_cb(cont, eventGestureAgendaCB, LV_EVENT_SCROLL_END, NULL);
-  lv_obj_add_event_cb(cont, eventGestureAgendaCB, LV_EVENT_GESTURE, NULL);
-  lv_obj_add_event_cb(cont, eventGestureAgendaCB, LV_EVENT_SCROLL, NULL);
 }

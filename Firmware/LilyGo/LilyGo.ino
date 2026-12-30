@@ -5,7 +5,6 @@
 #include <LilyGoLib.h>
 #include <LV_Helper.h>
 #include <WiFi.h>
-// #include <WiFiManager.h>
 #include <esp_system.h>
 #include <esp_sleep.h>
 
@@ -263,7 +262,7 @@ void loop() {
 
       if (haveAccel) {
         Serial.printf("[Sensor] Double-Tap detektiert. X/Y-Kräfte: %ld\n", lateralMovement);
-        if (lateralMovement > 400) {
+        if (lateralMovement > 450) {
           Serial.println("Schüttel-Schutz gegriffen: Unruhige Armbewegung blockiert.");
           // Kein return hier, damit der Rest von loop() sauber weiterläuft
         } else {
