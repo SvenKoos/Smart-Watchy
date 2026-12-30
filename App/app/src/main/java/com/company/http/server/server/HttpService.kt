@@ -14,6 +14,7 @@ import com.company.http.server.server.controllers.alertController
 import com.company.http.server.server.repositories.AlertRepository
 import com.company.http.server.server.repositories.AlertRepositoryImp
 import com.company.http.server.server.services.AlertService
+import com.company.http.server.server.services.HealthConnectService
 import com.company.http.server.server.model.Alert
 import io.ktor.application.*
 import io.ktor.features.*
@@ -83,6 +84,7 @@ class HttpService : Service() {
 
         if (!isServerStarted) {
             isServerStarted = true
+            val appContext = applicationContext
             Thread {
                 InternalLoggerFactory.setDefaultFactory(JdkLoggerFactory.INSTANCE)
                 embeddedServer(Netty, PORT) {
@@ -93,6 +95,7 @@ class HttpService : Service() {
                             module {
                                 single<AlertRepository> { AlertRepositoryImp() }
                                 single { AlertService() }
+                                single { HealthConnectService(appContext) }
                             }
                         )
                     }

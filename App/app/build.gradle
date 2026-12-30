@@ -25,7 +25,7 @@ def localProperties = loadLocalProperties()
 
 android {
     namespace "com.company.esp32.alerts"
-    compileSdk 34
+    compileSdk 36
 
     // Aktiviert die automatische Generierung der BuildConfig-Klasse
     buildFeatures {
@@ -34,7 +34,7 @@ android {
 
     defaultConfig {
         applicationId "com.company.esp32.alerts"
-        minSdk 23
+        minSdk 26
         targetSdk 34
         versionCode 6
         versionName = "3.0.3"    // Text-Anzeige: Das ist der String, den du in der App-Verwaltung siehst        multiDexEnabled true
@@ -107,4 +107,9 @@ dependencies {
     testImplementation "io.mockk:mockk:1.12.0"
     androidTestImplementation 'androidx.test.ext:junit:1.1.5'
     androidTestImplementation 'androidx.test.espresso:espresso-core:3.5.1'
+
+    // Health Connect
+    implementation("androidx.health.connect:connect-client:1.1.0")
+
+
 }

@@ -15,26 +15,54 @@ import android.view.MenuItem
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.app.ActivityCompat
-import androidx.core.content.ContextCompat
 import androidx.core.app.NotificationManagerCompat
+import androidx.core.content.ContextCompat
+import androidx.health.connect.client.HealthConnectClient
+import androidx.health.connect.client.PermissionController
+import androidx.health.connect.client.permission.HealthPermission
+import androidx.health.connect.client.records.StepsRecord
+import androidx.lifecycle.lifecycleScope
 import androidx.preference.PreferenceManager
-import com.google.android.material.floatingactionbutton.FloatingActionButton
-import timber.log.Timber
 import com.company.esp32.alerts.app.ForegroundService
 import com.company.esp32.alerts.app.MainApplication
 import com.company.esp32.alerts.app.SettingsActivity
 import com.company.http.server.server.HttpService
+import com.google.android.material.floatingactionbutton.FloatingActionButton
+import kotlinx.coroutines.launch
+import timber.log.Timber
 import java.util.*
 
 class MainActivity : AppCompatActivity() {
 
     companion object {
         private const val REQUEST_PERMISSIONS_CODE = 1001
+        private const val PREFS_KEY_HC_PERMISSION_PROMPTED = "hc_write_steps_prompted"
     }
 
     lateinit var fab: FloatingActionButton
     private var optionsMenu: Menu? = null
     var alertDialog: AlertDialog? = null
+
+    private val healthConnectWriteStepsPermission by lazy {
+        HealthPermission.getWritePermission(StepsRecord::class)
+    }
+
+    private val healthConnectPermissions by lazy {
+        setOf(healthConnectWriteStepsPermission)
+    }
+
+    private val requestHealthConnectPermissions = registerForActivityResult(
+        PermissionController.createRequestPermissionResultContract()
+    ) { granted ->
+        val writeGranted = healthConnectWriteStepsPermission in granted
+        Timber.tag("HC_DEBUG").d("Permission result: writeGranted=$writeGranted, granted=$granted")
+
+        if (writeGranted) {
+            MainApplication.sharedPrefs.edit()
+                .putBoolean(PREFS_KEY_HC_PERMISSION_PROMPTED, true)
+                .apply()
+        }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -111,7 +139,10 @@ class MainActivity : AppCompatActivity() {
         }
 
         checkAndRequestBatteryOptimization()
+
         startAppService(Intent(this, HttpService::class.java))
+
+        logHealthConnectStatusAsync()
     }
 
     override fun onCreateOptionsMenu(menu: Menu): Boolean {
@@ -135,12 +166,12 @@ class MainActivity : AppCompatActivity() {
             }
             R.id.menu_item_kill -> {
                 stopService(Intent(this, ForegroundService::class.java))
-                invalidateOptionsMenu() // Menü-Zustand aktualisieren
+                invalidateOptionsMenu()
                 true
             }
             R.id.menu_item_start -> {
                 checkPermissionAndStartForegroundService()
-                invalidateOptionsMenu() // Menü-Zustand aktualisieren
+                invalidateOptionsMenu()
                 true
             }
             else -> super.onOptionsItemSelected(item)
@@ -149,9 +180,73 @@ class MainActivity : AppCompatActivity() {
 
     override fun onStart() {
         super.onStart()
-        checkPermissionAndStartForegroundService()
+        val pendingRuntimePermissions = checkPermissionAndStartForegroundService()
         invalidateOptionsMenu()
+
+        // Nur anstoßen, wenn keine anderen Runtime-Permission-Dialoge parallel laufen.
+        if (!pendingRuntimePermissions) {
+            checkAndRequestHealthConnectPermissionOnce(force = false)
+        } else {
+            Timber.tag("HC_DEBUG").d("Skipping HC permission launch while runtime permissions are pending")
+        }
         Timber.w("onStart")
+    }
+
+    private fun logHealthConnectStatusAsync() {
+        val status = HealthConnectClient.getSdkStatus(this)
+        Timber.tag("HC_DEBUG").d("HealthConnect SDK status: $status (SDK_AVAILABLE=${HealthConnectClient.SDK_AVAILABLE})")
+        if (status != HealthConnectClient.SDK_AVAILABLE) return
+
+        lifecycleScope.launch {
+            try {
+                val client = HealthConnectClient.getOrCreate(this@MainActivity)
+                val granted = client.permissionController.getGrantedPermissions()
+                val hasWriteSteps = healthConnectWriteStepsPermission in granted
+
+                Timber.tag("HC_DEBUG").d("Granted permissions count=${granted.size}, all=$granted")
+                Timber.tag("HC_DEBUG").d("Has WRITE_STEPS ($healthConnectWriteStepsPermission): $hasWriteSteps")
+            } catch (t: Throwable) {
+                Timber.tag("HC_DEBUG").e(t, "Failed to query Health Connect granted permissions")
+            }
+        }
+    }
+
+    /**
+     * Kann bei Bedarf auch manuell (z. B. aus einem Debug-Menüpunkt/Button mit force = true) aufgerufen werden.
+     */
+    fun checkAndRequestHealthConnectPermissionOnce(force: Boolean = false) {
+        val status = HealthConnectClient.getSdkStatus(this)
+        if (status != HealthConnectClient.SDK_AVAILABLE) {
+            Timber.w("Health Connect SDK not available on this device (status=$status)")
+            return
+        }
+
+        val prefs = MainApplication.sharedPrefs
+        if (!force && prefs.getBoolean(PREFS_KEY_HC_PERMISSION_PROMPTED, false)) {
+            Timber.tag("HC_DEBUG").d("HC permission request skipped due to prompted flag")
+            return
+        }
+
+        lifecycleScope.launch {
+            try {
+                val client = HealthConnectClient.getOrCreate(this@MainActivity)
+                val granted = client.permissionController.getGrantedPermissions()
+                if (healthConnectPermissions.all { it in granted }) {
+                    prefs.edit().putBoolean(PREFS_KEY_HC_PERMISSION_PROMPTED, true).apply()
+                    Timber.d("Health Connect WRITE_STEPS already granted")
+                    return@launch
+                }
+
+                Timber.tag("HC_DEBUG").d("Launching HC permission request: $healthConnectPermissions")
+                try {
+                    requestHealthConnectPermissions.launch(healthConnectPermissions)
+                } catch (launchError: Throwable) {
+                    Timber.tag("HC_DEBUG").e(launchError, "Failed to launch Health Connect permission contract")
+                }
+            } catch (e: Exception) {
+                Timber.e(e, "Failed to check/request Health Connect permissions")
+            }
+        }
     }
 
     override fun onDestroy() {
@@ -170,7 +265,10 @@ class MainActivity : AppCompatActivity() {
         return false
     }
 
-    private fun checkPermissionAndStartForegroundService() {
+    /**
+     * @return true, wenn Runtime-Permissions angefordert wurden und der Service-Start darauf wartet.
+     */
+    private fun checkPermissionAndStartForegroundService(): Boolean {
         val permissionsToRequest = mutableListOf<String>()
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
@@ -193,10 +291,11 @@ class MainActivity : AppCompatActivity() {
                 permissionsToRequest.toTypedArray(),
                 REQUEST_PERMISSIONS_CODE
             )
-            return
+            return true
         }
 
         startAppService(Intent(this, ForegroundService::class.java))
+        return false
     }
 
     private fun checkAndRequestBatteryOptimization() {
