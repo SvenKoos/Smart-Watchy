@@ -178,14 +178,8 @@ alertData getAlertData(const String gatewayIP, const String macAdress) {
         // process to agenda
         extractAgendaFromAlerts(currentAlerts.count);
         updateAndSortAgenda();
-      } else {
-        // newAlertsIndicator = false;
-        // Serial.println("Reseting new alerts indicator 2");
-      }
-    } else {
-      // newAlertsIndicator = false;
-      // Serial.println("Reseting new alerts indicator 3");
-    }
+      } 
+    } 
 
     Serial.print("getAlertData No. of alerts: ");
     Serial.print(currentAlerts.count, DEC);
@@ -209,36 +203,7 @@ alertData getAlertData(const String gatewayIP, const String macAdress) {
   http.end();
   return currentAlerts;
 }
-/*
-void vibMotor() {
-  // Stromversorgung für den DRV2605-Treiber auf der T-Watch-S3 aktivieren
-  instance.pmu.enableBLDO2();
-  delay(5);  // Kurze Pause, damit die Spannung am Chip stabil steht
 
-  // from firmware src
-  instance.drv.selectLibrary(1);
-  instance.drv.setMode(SensorDRV2605::MODE_INTTRIG);
-  instance.drv.useERM();
-  // set wave
-  // Wir nutzen "Sharp Tick" (ID 4) oder "Strong Buzz" (ID 47)
-  // Aber wir lassen die Pausen (134) weg, um die Trägheit zu überwinden
-  instance.drv.setWaveform(0, 47);  // Buzz 100% (lang)
-  instance.drv.setWaveform(1, 47);  // Direkt nochmal ohne Pause
-  instance.drv.setWaveform(2, 47);  // Und ein drittes Mal
-  instance.drv.setWaveform(3, 12);  // Triple Click als "Abschluss-Rüttler"
-  instance.drv.setWaveform(4, 0);   // Ende
-  // ID Effekt-Name Gefühl
-  // 1  Strong Click Kräftiges Bestätigen
-  // 7  Soft Bump Dezenter Hinweis
-  // 12 Triple Click  Alarm oder kritischer Fehler
-  // 14 Soft Fuzz Leichtes Zittern
-  // 47 Buzz 100% Klassischer Vibrationsalarm (lang)
-  // 51 Transition Hum  Sanftes Ansteigen
-  // 58 Long Buzz Für Anrufe / Wecker
-  // play the effect
-  instance.drv.run();
-}
-*/
 void vibMotor() {
   // Stromversorgung für den DRV2605-Treiber auf der T-Watch-S3 aktivieren
   auto *ch = instance.pmic.getChannel();

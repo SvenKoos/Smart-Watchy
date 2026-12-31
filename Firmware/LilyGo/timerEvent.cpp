@@ -78,13 +78,6 @@ void stopBrightnessTimer() {
 
 void displayWakeUp() {
   // Display & Touch
-  /*
-  instance.pmu.disableALDO3();
-  delay(10);
-  instance.pmu.enableALDO3();
-  delay(30);  // Zeit geben, damit der Display-Chip booten kann
-*/
-  // Display & Touch
   instance.powerControl(POWER_DISPLAY, false);
   delay(10);
   instance.powerControl(POWER_DISPLAY, true);
@@ -102,13 +95,11 @@ void BacklightOn() {
     brightness = 200;
   else if (currentWeather.weatherIcon[2] == 'n')
     brightness = 100;
-  // instance.incrementalBrightness(brightness);
   instance.setBrightness(brightness);
 }
 
 void BacklightOff() {
   // 1. Licht aus (Soforteffekt)
-  // instance.setBrightness(DEVICE_MIN_BRIGHTNESS_LEVEL);
   instance.decrementBrightness(DEVICE_MIN_BRIGHTNESS_LEVEL);
 
   instance.powerControl(POWER_DISPLAY_BACKLIGHT, false);  // Schaltet die Stromversorgung der LEDs physisch ab

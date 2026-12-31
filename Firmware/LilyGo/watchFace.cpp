@@ -256,11 +256,6 @@ void drawSteps() {
   lv_bar_set_range(barSteps, 0, settings.stepGoal);
   lv_bar_set_value(barSteps, currentAccelleration.stepCounter, LV_ANIM_OFF);
 
-  // STYLING FÜR DEN ERREICHTEN TEIL (INDIKATOR):
-  // Setzt deine Theme-Farbe (hellgrau) und erzwingt die volle Deckkraft
-  // lv_obj_set_style_bg_color(barSteps, GetTheme(THEME_ACCELL_DATA), LV_PART_INDICATOR);
-  // lv_obj_set_style_bg_opa(barSteps, LV_OPA_COVER, LV_PART_INDICATOR); // Verhindert das Standard-Blau
-
   // STYLING FÜR DEN UNERREICHTEN TEIL (MAIN):
   // Exakt das gleiche Dunkelgrau wie beim Batterie-Ring
   lv_obj_set_style_bg_color(barSteps, lv_palette_darken(LV_PALETTE_GREY, 3), LV_PART_MAIN);

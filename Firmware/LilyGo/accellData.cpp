@@ -25,8 +25,6 @@ accellData getAccellData() {
   int16_t oldAccelY = currentAccelleration.yAccell;
   int16_t oldAccelZ = currentAccelleration.zAccell;
 
-  // instance.sensor->getAccelerometer(currentAccelleration.xAccell, currentAccelleration.yAccell, currentAccelleration.zAccell);
-  // currentAccelleration.stepCounter = instance.sensor->getPedometerCounter();
   if (instance.sensor) {
     AccelerometerData accData;
     if (instance.sensor->readData(accData)) {
@@ -72,7 +70,6 @@ void resetAccellData() {
     stepCounterHistory[i] = 0;
   }
 
-  // instance.sensor->resetPedometer();
   instance.resetStepCounter();
 }
 
@@ -96,8 +93,6 @@ void setupAccellData() {
           false);
         instance.bma423.enableStepCounter(true, 1, true); 
         instance.bma423.enableStepDetector(true, true);
-        // instance.bma423.selectTapType(TapType::DOUBLE_TAP);
-        // instance.bma423.enableTapDetector(true, true, InterruptPinMap::PIN1);
         instance.bma423.enableInterrupt(InterruptPinMap::PIN1, BMA423_WAKEUP_INT, true);
         break;
       }
@@ -105,7 +100,6 @@ void setupAccellData() {
       {
         instance.bma456h.enableStepCounter(true, 1, true);
         instance.bma456h.enableStepDetector(true, true);
-        // instance.bma456h.enableTapDetector(true, true, InterruptPinMap::PIN1);
         break;
       }
     default:

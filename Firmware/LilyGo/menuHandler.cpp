@@ -33,7 +33,6 @@ extern String lastMACAdress;
 extern bool update_gui_request;
 
 static lv_obj_t *pageMain;
-// static lv_obj_t *labelWifi;
 static lv_obj_t *labelAbout;
 static lv_obj_t *chartBattery;
 static lv_obj_t *labelTOTP;
@@ -65,8 +64,6 @@ static void back_event_handler(lv_event_t *e) {
     // draw the watchface screen
     guiState = WATCHFACE_STATE;
     drawWatchFace();
-    // lv_timer_handler();
-    // update_gui_request = true;
   }
 }
 
@@ -101,37 +98,9 @@ static void registerDefaultEvents(lv_obj_t *cont) {
   lv_obj_add_event_cb(cont, eventGestureDefaultCB, LV_EVENT_VALUE_CHANGED, NULL);
   lv_obj_add_event_cb(cont, eventGestureDefaultCB, LV_EVENT_STATE_CHANGED, NULL);
 }
-/*
-static void start_wifi_manager_timer_cb(lv_timer_t *t) {
-  // Diese Funktion wird erst aufgerufen, wenn LVGL mit dem Seitenwechsel fertig ist
-  setupWifi();
-}
-*/
-/*
-// sub CB: Wifi
-static void eventFunctionWifiCB(lv_event_t *e) {
-  // lv_obj_t *cont = (lv_obj_t *)lv_event_get_target(e);
-  // lv_obj_t *menu = (lv_obj_t *)lv_event_get_user_data(e);
 
-  // 1. Den Event-Code abrufen
-  lv_event_code_t code = lv_event_get_code(e);
-
-  // 2. Den Code prüfen
-  if (code == LV_EVENT_CLICKED) {
-    Serial.println("WiFi Pressed");
-
-    startBrightnessTimer(WIFI_AP_TIMEOUT + 10);
-
-    lv_timer_t *timer = lv_timer_create(start_wifi_manager_timer_cb, 100, NULL);
-    lv_timer_set_repeat_count(timer, 1);
-  }
-}
-*/
 // sub CB: TOTP
 static void eventFunctionTotpCB(lv_event_t *e) {
-  // lv_obj_t *cont = (lv_obj_t *)lv_event_get_target(e);
-  // lv_obj_t *menu = (lv_obj_t *)lv_event_get_user_data(e);
-
   // 1. Den Event-Code abrufen
   lv_event_code_t code = lv_event_get_code(e);
 
@@ -147,9 +116,6 @@ static void eventFunctionTotpCB(lv_event_t *e) {
 
 // sub CB: Refresh Data
 static void eventFunctionRefreshDataCB(lv_event_t *e) {
-  // lv_obj_t *cont = (lv_obj_t *)lv_event_get_target(e);
-  // lv_obj_t *menu = (lv_obj_t *)lv_event_get_user_data(e);
-
   // 1. Den Event-Code abrufen
   lv_event_code_t code = lv_event_get_code(e);
 
@@ -168,9 +134,6 @@ static void eventFunctionRefreshDataCB(lv_event_t *e) {
 static lv_obj_t *subAboutFunction(lv_obj_t *menu) {
   Serial.println("About function started");
 
-  // spinner
-  // lv_refr_now(NULL);
-
   /*Create a sub page*/
   lv_obj_t *pageSub = lv_menu_page_create(menu, NULL);
   lv_obj_t *contSub = lv_menu_cont_create(pageSub);
@@ -182,25 +145,9 @@ static lv_obj_t *subAboutFunction(lv_obj_t *menu) {
   registerDefaultEvents(labelAbout);
 
   char aboutText[256] = "";
-  /*
-  strcpy(aboutText, "About Smart Watchy:\n - Last local IP\n   ");
-  strcat(aboutText, lastLocalIP.c_str());
-  strcat(aboutText, "\n - Last router IP\n   ");
-  strcat(aboutText, lastGatewayIP.c_str());
-  strcat(aboutText, "\n - WiFi MAC\n   ");
-  strcat(aboutText, lastMACAdress.c_str());
-*/
   snprintf(aboutText, sizeof(aboutText),
            "About Smart Watchy:\n - Last local IP\n   %s\n - Last router IP\n   %s\n - WiFi MAC\n   %s\n",
            lastLocalIP.c_str(), lastGatewayIP.c_str(), lastMACAdress.c_str());
-  /*
-  // BLE
-  uint8_t mac[6];
-  char bleMAC[128] = "";
-  esp_read_mac(mac, ESP_MAC_BT);  // ESP_MAC_BT = BLE MAC
-  snprintf(bleMAC, 128, "\n - BLE MAC\n   %02X:%02X:%02X:%02X:%02X:%02X\n", mac[0], mac[1], mac[2], mac[3], mac[4], mac[5]);
-  strcat(aboutText, bleMAC);
-*/
   lv_label_set_text(labelAbout, aboutText);
 
   return pageSub;
@@ -235,9 +182,6 @@ static void eventRollerLoRaCB(lv_event_t *e) {
 // sub page: LoR messages page
 static lv_obj_t *subLoRaMsgFunction(lv_obj_t *menu) {
   Serial.println("LoRs Msg. function started");
-
-  // spinner
-  // lv_refr_now(NULL);
 
   /*Create a sub page*/
   lv_obj_t *pageSub = lv_menu_page_create(menu, NULL);
@@ -280,39 +224,10 @@ static lv_obj_t *subLoRaMsgFunction(lv_obj_t *menu) {
 
   return pageSub;
 }
-/*
-// sub page: Configure WiFi page
-static lv_obj_t *subWifiFunction(lv_obj_t *menu) {
-  Serial.println("Wifi function started");
 
-  // spinner
-  lv_refr_now(NULL);
-
-  // Create a sub page
-  lv_obj_t *pageSub = lv_menu_page_create(menu, NULL);
-  lv_obj_t *contSub = lv_menu_cont_create(pageSub);
-
-  labelWifi = lv_label_create(contSub);
-  lv_obj_set_style_text_font(labelWifi, &lv_font_montserrat_18, LV_PART_MAIN);
-  lv_obj_set_width(labelWifi, lv_pct(95));
-  lv_label_set_long_mode(labelWifi, LV_LABEL_LONG_WRAP);
-  registerDefaultEvents(labelWifi);
-
-  char wifiText[256] = "Configure WiFi:\n - Connect to SSID\n   ";
-  strcat(wifiText, WIFI_AP_SSID);
-  strcat(wifiText, "\n - Connect to Portal IP\n   192.168.4.1");
-  strcat(wifiText, "\n - Waiting for 60sec.\n - Don't press the Back button!");
-  lv_label_set_text(labelWifi, wifiText);
-
-  return pageSub;
-}
-*/
 // sub page: battery history page
 static lv_obj_t *subBatteryFunction(lv_obj_t *menu) {
   Serial.println("Battery function started");
-
-  // spinner
-  // lv_refr_now(NULL);
 
   /*Create a sub page*/
   lv_obj_t *pageSub = lv_menu_page_create(menu, NULL);
@@ -390,9 +305,6 @@ static lv_obj_t *subBatteryFunction(lv_obj_t *menu) {
 // sub page: step counter history page
 static lv_obj_t *subStepCounterFunction(lv_obj_t *menu) {
   Serial.println("Step counter function started");
-
-  // spinner
-  // lv_refr_now(NULL);
 
   /*Create a sub page*/
   lv_obj_t *pageSub = lv_menu_page_create(menu, NULL);
@@ -473,71 +385,9 @@ static void watch_type_event_cb(lv_event_t *e) {
     Serial.println("Watch type set to: AGENDA");
   }
 }
-/*
+
 static lv_obj_t *subWatchTypeFunction(lv_obj_t *menu) {
   Serial.println("Watch type function started");
-
-  // Spinner/Refresh erzwingen
-  lv_refr_now(NULL);
-
-  // Sub-Page und Container erstellen
-  lv_obj_t *pageSub = lv_menu_page_create(menu, NULL);
-
-  // Wir nutzen hier ein einfaches Flex-Layout im Container, damit die Elemente untereinander stehen
-  lv_obj_t *contSub = lv_menu_cont_create(pageSub);
-  lv_obj_set_flex_flow(contSub, LV_FLEX_FLOW_COLUMN);
-
-  // 1. Statischer Titel oben
-  labelWatchType = lv_label_create(contSub);
-  lv_obj_set_style_text_font(labelWatchType, &lv_font_montserrat_24, LV_PART_MAIN);
-  lv_obj_set_style_text_color(labelWatchType, color_text, LV_PART_MAIN);
-  lv_label_set_text(labelWatchType, "Watch Type");
-  registerDefaultEvents(labelWatchType);  // Deine Event-Registrierung beibehalten
-
-  // 2. Die Radio-Button-Matrix erstellen
-  // WICHTIG: Die Namen der Buttons. Das "\n" sorgt dafür, dass sie UNTEREINANDER stehen!
-  static const char *btn_map[] = { "Analog", "\n", "Digital", "\n", "QlockTwo", "\n", "Agenda", "" };
-
-  lv_obj_t *radio_matrix = lv_buttonmatrix_create(contSub);
-  lv_buttonmatrix_set_map(radio_matrix, btn_map);
-  lv_obj_set_width(radio_matrix, lv_pct(100));
-  lv_obj_set_height(radio_matrix, 240);  // Setze eine größere Höhe
-
-  // Button-Matrix optisch aufräumen (kein Hintergrund, flacher Look)
-  lv_obj_set_style_bg_opa(radio_matrix, LV_OPA_TRANSP, 0);
-  lv_obj_set_style_border_width(radio_matrix, 0, 0);
-
-  // One-Check aktivieren (wirkt wie Radio-Buttons: nur einer kann aktiv sein)
-  lv_buttonmatrix_set_one_checked(radio_matrix, true);
-
-  // Buttons als "Checkable" (einrastend) markieren
-  lv_buttonmatrix_set_button_ctrl_all(radio_matrix, LV_BUTTONMATRIX_CTRL_CHECKABLE);
-
-  // 3. Den aktuell aktiven Status beim Öffnen der Seite vorselektieren
-  if (watchType == ANALOGUE_WATCH) {
-    lv_buttonmatrix_set_button_ctrl(radio_matrix, 0, LV_BUTTONMATRIX_CTRL_CHECKED);
-  } else if (watchType == DIGITAL_WATCH) {
-    lv_buttonmatrix_set_button_ctrl(radio_matrix, 1, LV_BUTTONMATRIX_CTRL_CHECKED);
-  } else if (watchType == QLOCKTWO_WATCH) {
-    lv_buttonmatrix_set_button_ctrl(radio_matrix, 2, LV_BUTTONMATRIX_CTRL_CHECKED);
-  } else {
-    lv_buttonmatrix_set_button_ctrl(radio_matrix, 3, LV_BUTTONMATRIX_CTRL_CHECKED);
-  }
-
-  lv_obj_set_style_radius(radio_matrix, 8, LV_PART_ITEMS);  // Leicht abgerundete Ecken für die Buttons
-  lv_obj_set_style_text_font(radio_matrix, &lv_font_montserrat_24, LV_PART_MAIN);
-
-  // Event-Handler anhängen
-  lv_obj_add_event_cb(radio_matrix, watch_type_event_cb, LV_EVENT_VALUE_CHANGED, NULL);
-
-  return pageSub;
-}
-*/
-static lv_obj_t *subWatchTypeFunction(lv_obj_t *menu) {
-  Serial.println("Watch type function started");
-
-  // spinner
-  // lv_refr_now(NULL);
 
   lv_obj_t *pageSub = lv_menu_page_create(menu, NULL);
   lv_obj_t *contSub = lv_menu_cont_create(pageSub);
@@ -598,9 +448,6 @@ static void update_totp_status(lv_timer_t *timer) {
 static lv_obj_t *subTotpFunction(lv_obj_t *menu) {
   Serial.println("TOTP function started");
 
-  // spinner
-  // lv_refr_now(NULL);
-
   /*Create a sub page*/
   lv_obj_t *pageSub = lv_menu_page_create(menu, NULL);
   lv_obj_t *contSub = lv_menu_cont_create(pageSub);
@@ -638,9 +485,6 @@ static lv_obj_t *subTotpFunction(lv_obj_t *menu) {
 // sub page: Refresh data page
 static lv_obj_t *subRefreshDataFunction(lv_obj_t *menu) {
   Serial.println("Fresh data function started");
-
-  // spinner
-  // lv_refr_now(NULL);
 
   /*Create a sub page*/
   lv_obj_t *pageSub = lv_menu_page_create(menu, NULL);
@@ -809,82 +653,9 @@ void menuHandler() {
   lv_obj_add_style(label, &styleLabel, 0);
   lv_label_set_text(label, LV_SYMBOL_LIST "  About");  // Info-i Icon
   lv_menu_set_load_page_event(menu, cont, subAboutFunction(menu));
-  /*
-  // --- SYSTEM SEPARATOR (Dezente Linie statt Unterstrichen) ---
-  cont = lv_menu_cont_create(pageMain);
-  lv_obj_set_size(cont, lv_pct(100), 20);
-  lv_obj_set_style_bg_opa(cont, LV_OPA_TRANSP, 0);  // Container unsichtbar machen
-  lv_obj_set_style_border_width(cont, 0, 0);
-  lv_obj_t *line = lv_obj_create(cont);  // Echte feine Linie einziehen
-  lv_obj_set_size(line, lv_pct(90), 1);
-  lv_obj_center(line);
-  lv_obj_set_style_bg_color(line, lv_palette_darken(LV_PALETTE_BLUE_GREY, 3), 0);
-  lv_obj_set_style_border_width(line, 0, 0);
 
-  // --- ITEM: WIFI ---
-  cont = lv_menu_cont_create(pageMain);
-  lv_obj_add_style(cont, &styleCont, 0);
-  lv_obj_add_event_cb(cont, eventFunctionWifiCB, LV_EVENT_CLICKED, menu);
-  label = lv_label_create(cont);
-  lv_obj_add_style(label, &styleLabel, 0);
-  lv_label_set_text(label, LV_SYMBOL_WIFI "  WiFi");  // WiFi-Icon
-  lv_menu_set_load_page_event(menu, cont, subWifiFunction(menu));
-*/
   // spinner löschen
   lv_obj_delete(spinner);
 
   lv_menu_set_page(menu, pageMain);
 }
-/*
-static bool setupWifi() {
-  Serial.println("Setup WiFi started");
-
-  // Hardware-Reset für sauberen AP-Start
-  WiFi.softAPdisconnect(true);
-  WiFi.disconnect();
-  delay(100);
-
-  WiFiManager wifiManager;
-  wifiManager.setTimeout(WIFI_AP_TIMEOUT);
-  wifiManager.setConfigPortalBlocking(false);
-
-  // Portal starten (kehrt bei non-blocking sofort zurück)
-  wifiManager.startConfigPortal(WIFI_AP_SSID);
-  delay(500);
-
-  // Eigene Schleife, solange das Portal aktiv ist
-  // wifiManager.process() muss regelmäßig aufgerufen werden!
-  while (wifiManager.getConfigPortalActive()) {
-    wifiManager.process();  // Verarbeitet WiFi-Anfragen (Webseite)
-    lv_timer_handler();     // Hält LVGL/Display am Leben
-
-    // Optional: Ein kleines delay entlastet die CPU
-    yield();
-    delay(10);
-
-    // Hier könntest du prüfen, ob der User am Display "Abbrechen" drückt
-  }
-
-  char wifiText[256] = "";
-  // Nachdem das Portal geschlossen wurde (durch Timeout oder Erfolg):
-  if (WiFi.status() == WL_CONNECTED) {
-    Serial.println("WiFi connected");
-
-    settings.wifiApSSID = String(WiFi.SSID());
-
-    strcpy(wifiText, "Connected to SSID: ");
-    strcat(wifiText, settings.wifiApSSID.c_str());
-    lv_label_set_text(labelWifi, wifiText);
-
-    return true;
-  } else {
-    Serial.println("WiFi connection failed");
-
-    strcpy(wifiText, "Failed to configure WiFi AP: ");
-    strcat(wifiText, WIFI_AP_SSID);
-    lv_label_set_text(labelWifi, wifiText);
-
-    return false;
-  }
-}
-*/

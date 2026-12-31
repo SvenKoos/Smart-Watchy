@@ -9,8 +9,6 @@
 #include "locationData.h"
 #include "weatherData.h"
 
-// Preferences prefs;
-
 extern uint8_t binKey[32];  // Puffer für das binäre Secret
 extern int keyLen;
 

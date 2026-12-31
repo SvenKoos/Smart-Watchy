@@ -34,10 +34,8 @@ void setupLora() {
 
   // HARTER POWER-CYCLE DES SX1262 VIA PMU
   Serial.println("Force-Resetting LoRa Power Rail (ALDO4)...");
-  // instance.pmu.disableALDO4();  // Strom zum SX1262 komplett KAPPEN
   instance.powerControl(POWER_RADIO, false);
   delay(1000);                  // 1 Sekunde warten, damit alle Kondensatoren entladen
-  // instance.pmu.enableALDO4();   // Strom wieder EINSCHALTEN
   instance.powerControl(POWER_RADIO, true);
   delay(200);                   // Warten, bis Spannung stabil ist
 
@@ -116,21 +114,6 @@ void transmitAlertsToLora() {
       // max 255 bytes in LoRa mode
       Serial.printf("LoRa payload size: %u bytes\n", sizeof(LoraNotification));
 
-      // observed case: ALDO4 off
-/*      
-      if (instance.pmu.isEnableALDO4() == false) {
-        instance.pmu.enableALDO4();  // Strom wieder EINSCHALTEN
-        delay(200);                  // Warten, bis Spannung stabil ist
-
-        // Jetzt das Radio neu initialisieren
-        int initResult = radio.begin();
-        delay(200);
-        Serial.printf("Radio re-init state: %d\n", initResult);
-
-        // Parameter anwenden
-        settingLoRaParams();
-      }
-*/
       // observed case: ALDO4 off
       auto *ch = instance.pmic.getChannel();
       if (ch == nullptr || !ch->isEnabled(AXP2101Channel::CH_ALDO4)) {
