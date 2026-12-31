@@ -96,8 +96,8 @@ void setupAccellData() {
           false);
         instance.bma423.enableStepCounter(true, 1, true); 
         instance.bma423.enableStepDetector(true, true);
-        instance.bma423.selectTapType(TapType::DOUBLE_TAP);
-        instance.bma423.enableTapDetector(true, true, InterruptPinMap::PIN1);
+        // instance.bma423.selectTapType(TapType::DOUBLE_TAP);
+        // instance.bma423.enableTapDetector(true, true, InterruptPinMap::PIN1);
         instance.bma423.enableInterrupt(InterruptPinMap::PIN1, BMA423_WAKEUP_INT, true);
         break;
       }
@@ -105,7 +105,7 @@ void setupAccellData() {
       {
         instance.bma456h.enableStepCounter(true, 1, true);
         instance.bma456h.enableStepDetector(true, true);
-        instance.bma456h.enableTapDetector(true, true, InterruptPinMap::PIN1);
+        // instance.bma456h.enableTapDetector(true, true, InterruptPinMap::PIN1);
         break;
       }
     default:

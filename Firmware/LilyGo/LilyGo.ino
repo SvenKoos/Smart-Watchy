@@ -236,6 +236,7 @@ void loop() {
       }
     }
 */
+/*
     // ---------------------- Double Tap filter begin
     static uint32_t lastHandledDoubleTaps = 0;
     const auto sensorStatus = instance.getRuntimeStatus();
@@ -279,6 +280,7 @@ void loop() {
       }
     }
     // ---------------------- Double Tap filter end
+*/
   }
 
   // 2. Prüfen, ob der Hardware-Timer die Flag gesetzt hat

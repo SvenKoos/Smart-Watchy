@@ -17,13 +17,19 @@
 #include "watchFaceQlockTwo.h"
 #include "watchFaceAgenda.h"
 #include "watchFaceDigital.h"
+#include "deviceEvent.h"
 
 extern accellData currentAccelleration;
 extern alertData currentAlerts;
 extern powerData currentPower;
 extern locationData currentLocation;
 extern weatherData currentWeather;
+
 extern bool newAlertsIndicator;
+
+extern singleAlert allAlerts[ALERT_MAX_NO];
+
+extern int guiState;
 
 extern bool WIFI_CONFIGURED;
 extern bool WIFI_CONNECTED;
@@ -44,6 +50,37 @@ lv_style_t styleMicro;
 lv_style_t styleSmall;
 lv_style_t styleMedium;
 lv_style_t styleLarge;
+
+static uint32_t last_wf_gesture_time = 0;
+
+static void watchFaceGestureCB(lv_event_t *e) {
+  if (lv_event_get_code(e) != LV_EVENT_GESTURE) {
+    return;
+  }
+
+  // Entprellung ganz nach oben, damit Mehrfach-Trigger sofort abprallen
+  if (lv_tick_elaps(last_wf_gesture_time) < 500) {
+    return;
+  }
+
+  lv_indev_t *indev = lv_indev_active();
+  if (!indev) return;
+
+  lv_dir_t dir = lv_indev_get_gesture_dir(indev);
+
+  if (dir == LV_DIR_BOTTOM) {
+    if (currentAlerts.count > 0) {
+      last_wf_gesture_time = lv_tick_get();
+
+      startBrightnessTimer(BRIGHTNESS_TIMEOUT_DEFAULT);
+      prepareAlertScreen(currentAlerts.count);
+      guiState = ALERT_STATE;
+      int alertIndex = currentAlerts.count - 1;
+      showAlert(allAlerts[alertIndex], alertIndex, currentAlerts.count);
+      newAlertsIndicator = false;
+    }
+  }
+}
 
 void watchFaceSetup() {
   // styles
@@ -103,6 +140,8 @@ void drawWatchFace() {
   lv_obj_clear_flag(screen, LV_OBJ_FLAG_SCROLLABLE);
   // Inhalt des Screens löschen
   lv_obj_clean(screen);
+
+  lv_obj_add_event_cb(screen, watchFaceGestureCB, LV_EVENT_GESTURE, NULL);
 
   if (watchType == DIGITAL_WATCH) {
     // digital clock

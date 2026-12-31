@@ -96,6 +96,11 @@ static void device_event_cb(const DeviceEvent& event, void* user_data) {
 
           // call the menu
           menuHandler();
+        } else if (guiState == ALERT_STATE) {
+          guiState = WATCHFACE_STATE;
+          currentAccelleration.isMoved = true;
+
+          drawWatchFace();
         }
 
         // lv_timer_handler();
@@ -195,8 +200,8 @@ static void device_event_cb(const DeviceEvent& event, void* user_data) {
         // Serial.println("Tilt event");
         break;
       case SENSOR_DOUBLE_TAP_DETECTED:
-        Serial.println("DoubleTap event");
-
+        // Serial.println("DoubleTap event");
+/*
         // sequence: wake-up display, update content, lvgl handler, backlight on, set brightness timer
 
         if (guiState == WATCHFACE_STATE) {
@@ -243,6 +248,7 @@ static void device_event_cb(const DeviceEvent& event, void* user_data) {
         startBrightnessTimer(BRIGHTNESS_TIMEOUT_DEFAULT);
 
         break;
+*/        
       case SENSOR_ANY_MOTION_DETECTED:
         // Serial.println("Any motion / no motion event");
         break;
